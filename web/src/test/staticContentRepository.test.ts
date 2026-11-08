@@ -15,6 +15,7 @@ describe('StaticContentRepository', () => {
       '/',
       '/quienes-somos/',
       '/productos/',
+      '/cotizaciones/',
       '/proyectos-especiales-en-america-latina/',
       '/contacto/',
     ]);

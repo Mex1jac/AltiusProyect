@@ -5,12 +5,13 @@ import { StaticContentRepository } from '../infrastructure/staticContentReposito
 describe('SiteService', () => {
   const service = new SiteService(new StaticContentRepository());
 
-  it('returns the five main navigation items in order', () => {
+  it('returns the six main navigation items in order', () => {
     const labels = service.navItems().map((item) => item.label);
     expect(labels).toEqual([
       'Inicio',
       'Quienes somos',
       'Productos',
+      'Cotizaciones',
       'Proyectos',
       'Contacto',
     ]);

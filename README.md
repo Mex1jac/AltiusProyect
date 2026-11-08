@@ -13,8 +13,9 @@ Monorepositorio con el sitio público en React/Vite y la API de administración 
 La API usa MySQL mediante Dapper. Configura estos valores en el entorno local de la terminal que ejecutará la API, o en `Backend/Altius.Api/appsettings.Development.json` (archivo ignorado por Git):
 
 - `ConnectionStrings__Altius`: cadena de conexión MySQL a la base `Altius`.
-- `AdminApiKey`: clave para los endpoints administrativos y de cotizaciones.
+- `AdminApiKey`: clave para los endpoints administrativos y las operaciones internas de cotización; no se usa en la solicitud pública.
 - `Cors__AllowedOrigins__0`: origen permitido del frontend; para desarrollo usa `http://localhost:5173`.
+- `VITE_API_BASE_URL`: URL base opcional de la API para el frontend; por defecto `http://localhost:5077`.
 
 No escribas credenciales en este README ni en archivos versionados. En una terminal PowerShell puedes pedirlas interactivamente:
 
@@ -50,7 +51,7 @@ npm run dev
 
 Vite muestra la URL local al iniciar; normalmente es `http://localhost:5173`. Si ese puerto está ocupado, usa la URL que indique la terminal.
 
-Actualmente el sitio público sigue obteniendo su contenido de datos estáticos y todavía no consume esta API. Ejecutar ambos procesos a la vez permite desarrollar y probar cada aplicación, pero no implica que el sitio ya esté conectado al catálogo o a las cotizaciones.
+El contenido institucional del sitio sigue siendo estático. La página `/cotizaciones/` sí consume el catálogo público y envía solicitudes a la API; tras confirmar una solicitud, **Nueva cotización** reinicia el formulario. Configura CORS para el origen del frontend. La recepción pública crea borradores, está limitada a 5 envíos por minuto e IP y no requiere la clave administrativa. El listado y búsqueda interna de estos borradores siguen pendientes en la tarea 5.
 
 ## Pruebas y verificaciones
 
@@ -74,6 +75,7 @@ npm run build
 
 - `GET http://localhost:5077/api/catalog/categories`
 - `GET http://localhost:5077/api/catalog/products`
-- Las operaciones de escritura del catálogo y todas las rutas de cotización requieren el header `X-Admin-Api-Key` con el valor local de `AdminApiKey`.
+- `POST http://localhost:5077/api/quotes/requests` recibe una solicitud pública con contacto, IDs de producto y cantidades; el servidor obtiene precios del catálogo y crea un borrador.
+- Las operaciones de escritura del catálogo y las rutas administrativas de cotización requieren el header `X-Admin-Api-Key` con el valor local de `AdminApiKey`.
 
 Más detalle de la API y su configuración está en [Backend/README.md](Backend/README.md).

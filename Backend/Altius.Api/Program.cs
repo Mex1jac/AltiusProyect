@@ -2,6 +2,8 @@ using Altius.Api.Application.Catalog;
 using Altius.Api.Application.Quotes;
 using Altius.Api.Controllers;
 using Altius.Api.Infrastructure.Data;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,6 +14,20 @@ builder.Services.AddScoped<IQuoteRepository, MySqlQuoteRepository>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<QuoteService>();
 builder.Services.AddScoped<AdminApiKeyFilter>();
+builder.Services.AddRateLimiter(options =>
+{
+	options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+	options.AddPolicy<string>("publicQuoteRequests", context =>
+		RateLimitPartition.GetFixedWindowLimiter(
+			context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+			_ => new FixedWindowRateLimiterOptions
+			{
+				AutoReplenishment = true,
+				PermitLimit = 5,
+				QueueLimit = 0,
+				Window = TimeSpan.FromMinutes(1)
+			}));
+});
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
@@ -20,7 +36,9 @@ builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
 var app = builder.Build();
 
 app.UseHttpsRedirection();
+app.UseRouting();
 app.UseCors("Frontend");
+app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();

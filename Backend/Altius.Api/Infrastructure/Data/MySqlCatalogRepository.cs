@@ -17,7 +17,7 @@ public sealed class MySqlCatalogRepository(MySqlConnectionFactory connectionFact
     private const string ProductSelect = """
          SELECT p.product_id AS Id, p.category_id AS CategoryId, p.sku AS Sku, p.name AS Name,
              p.description AS Description, p.unit AS Unit, p.unit_price AS UnitPrice,
-             p.currency AS Currency, (p.is_active AND c.is_active) AS IsActive
+             p.currency AS Currency, p.is_active AS IsActive
          FROM products p
          INNER JOIN product_categories c ON c.category_id = p.category_id
         """;

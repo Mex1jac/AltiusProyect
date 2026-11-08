@@ -77,6 +77,12 @@ Lee el archivo spec.md para cada una de las funcionlidades que no esten completa
 | 4 | Aplicación de control con catálogo de productos administrado remotamente (sin publicaciones) | Alta | En progreso | API de categorías y productos (lectura, alta, edición y archivo lógico), precios MXN, SKU y filtro por categoría. 6 productos de prueba en `Altius`, lote `20261105-86b16d`. Falta API de imágenes y aplicación administrativa; ver `spec.md`. |
 | 5 | Proceso de cotizaciones con seguimiento y emisión a partir de artículos del catálogo | Alta | En progreso | API para crear/consultar/versionar cotizaciones, transiciones e historial; líneas con snapshot y cálculo de impuestos. 6 cotizaciones de prueba en `Altius`, lote `20261105-86b16d`. Falta documento PDF, listado/búsqueda y pruebas de integración MySQL; ver `spec.md`. |
 | 6 | Carrito de compras para pagar adelantos de una cotización y productos del catálogo | Alta | Pendiente | Requiere tareas 4 y 5. Carrito persistente, tipos de pago (adelanto vs. producto), integración con cotizaciones, tests unitarios. |
+| 7 | Añadir al sitio público una página de solicitud de cotización con catálogo desde la API, selección de productos y cantidades, datos de contacto y envío de la solicitud. | Alta | Completada | `/cotizaciones/` y `POST /api/quotes/requests` crean borradores con precios obtenidos del catálogo; botón "Nueva cotización" reinicia el formulario tras el envío. El endpoint no usa `AdminApiKey` y limita 5 envíos/minuto por IP. 71 tests frontend, 21 backend; E2E en 1440/768/375 px sin overflow. Listado/búsqueda interna depende de la tarea 5. Ver `spec.md`, sección "Delivered (Task-07)". |
+
+
+
+
+
 
 ## 9. Notas y decisiones
 - El frontend es una **SPA React** servida aparte por Vite en desarrollo; en producción se puede publicar en `wwwroot`.

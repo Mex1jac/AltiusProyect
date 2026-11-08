@@ -15,6 +15,45 @@ public sealed class QuoteService(IQuoteRepository quoteRepository, ICatalogRepos
         return await quoteRepository.CreateAsync(draft, cancellationToken);
     }
 
+    public Task<QuoteView> CreatePublicRequestAsync(
+        CreatePublicQuoteRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.CustomerName))
+        {
+            throw new ArgumentException("Customer name is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Email) && string.IsNullOrWhiteSpace(request.Phone))
+        {
+            throw new ArgumentException("A customer email or phone number is required.");
+        }
+
+        if (request.Lines is null || request.Lines.Count == 0)
+        {
+            throw new ArgumentException("At least one product is required.");
+        }
+
+        if (request.Lines.Count > 100)
+        {
+            throw new ArgumentException("A quote cannot contain more than 100 lines.");
+        }
+
+        var quoteRequest = new CreateQuoteRequest(
+            new QuoteCustomerRequest(request.CustomerName, request.Email, request.Phone, null),
+            null,
+            null,
+            request.Lines.Select(line => new QuoteLineRequest(
+                line.ProductId,
+                null,
+                null,
+                null,
+                line.Quantity,
+                null)).ToArray());
+
+        return CreateAsync(quoteRequest, cancellationToken);
+    }
+
     public async Task<QuoteView> CreateRevisionAsync(
         long quoteId,
         CreateQuoteRequest request,

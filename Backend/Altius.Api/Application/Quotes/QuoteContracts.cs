@@ -23,6 +23,16 @@ public sealed record CreateQuoteRequest(
     string? Notes,
     IReadOnlyList<QuoteLineRequest> Lines);
 
+public sealed record PublicQuoteLineRequest(long ProductId, decimal Quantity);
+
+public sealed record CreatePublicQuoteRequest(
+    string CustomerName,
+    string? Email,
+    string? Phone,
+    IReadOnlyList<PublicQuoteLineRequest> Lines);
+
+public sealed record PublicQuoteRequestAccepted(string QuoteNumber);
+
 public sealed record QuoteItemView(
     long? ProductId,
     string? Sku,

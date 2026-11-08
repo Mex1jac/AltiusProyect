@@ -10,6 +10,7 @@
 | 4 | Catálogo de productos administrable remotamente | Alta | En progreso | API de categorías/productos implementada parcialmente; faltan imágenes y aplicación administrativa. |
 | 5 | Cotizaciones con seguimiento a partir del catálogo | Alta | En progreso | Creación, versiones, estados, historial y snapshots implementados; faltan PDF, búsqueda y pruebas MySQL. |
 | 6 | Carrito y pagos para productos y anticipos | Alta | Pendiente | Depende del catálogo y cotizaciones. |
+| 7 | Página pública para solicitar cotizaciones a partir del catálogo | Alta | En progreso | Página `/cotizaciones/` y captura de borradores; el listado/búsqueda administrativa depende de la tarea 5. Ver "Delivered (Task-07)". |
 
 ---
 
@@ -37,7 +38,7 @@
 - Estados `draft`, `sent`, `accepted`, `rejected`, `expired` y `superseded` con historial. Transiciones inválidas se rechazan.
 - Las líneas de catálogo toman nombre, SKU y precio vigentes del servidor; los conceptos manuales requieren precio propio. Cada línea conserva su snapshot y el desglose de impuesto. Los totales se calculan y persisten transaccionalmente.
 - Rutas: `POST /api/quotes`, `GET /api/quotes/{id}?version=...`, `POST /api/quotes/{id}/versions` y `PATCH /api/quotes/{id}/versions/{version}/status`.
-- Todas las rutas de cotización requieren `AdminApiKey` en esta fase. El formato del número de cotización (`COT-{año}-{16 caracteres hex}`) es provisional.
+- Las operaciones administrativas de cotización requieren `AdminApiKey`. La entrada pública `POST /api/quotes/requests` es una excepción limitada por IP; la clave nunca se envía al navegador. El formato del número de cotización (`COT-{año}-{16 caracteres hex}`) es provisional.
 - Faltan PDF, búsqueda/listado paginado, datos de cliente reutilizables, pruebas de integración MySQL y el frontend administrativo.
 
 ### Validación actual
@@ -119,9 +120,9 @@ presentation/                      # React: páginas, componentes, hooks, contex
 5. **`useReveal` / `useCountUp`:** si `IntersectionObserver` no existe (jsdom)
    o hay `prefers-reduced-motion`, muestran el estado final de inmediato
    (contenido nunca queda oculto y los tests son deterministas).
-6. **Contenido público estático:** el contenido vive en `infrastructure/data`.
-  La API de administración/cotizaciones se desarrolla por separado y aún no
-  sustituye el repositorio de contenido público.
+6. **Contenido institucional estático:** el contenido vive en `infrastructure/data`.
+  La página de cotizaciones (Task-07) consume endpoints públicos del catálogo y
+  de recepción de solicitudes; no sustituye el repositorio de contenido del sitio.
 
 ### Tests (Vitest + Testing Library — jsdom)
 
@@ -213,3 +214,19 @@ por el borde superior en pantallas bajas o landscape:
   375×812.
 - Test nuevo: `marks the widget as open so CSS can hide the tooltip and cap
   the popup height` → **13 archivos / 67 tests en verde**.
+
+---
+
+## Delivered (Task-07 — solicitud pública de cotización)
+
+- Se agregó la entrada **Cotizaciones** al menú y la ruta `/cotizaciones/`.
+- La página mantiene el hero, la paleta, tipografía y controles del sitio; carga productos activos desde `GET /api/catalog/products`, permite buscar, seleccionar productos y ajustar cantidades, y solicita nombre más correo o teléfono.
+- Después de enviar correctamente, muestra la referencia y el botón **Nueva cotización**, que limpia los productos y datos de contacto para iniciar otra solicitud.
+- `POST /api/quotes/requests` acepta únicamente contacto, IDs de producto y cantidades. El backend valida contacto y líneas, vuelve a comprobar que cada producto esté activo y usa el precio/nombre vigentes del catálogo para guardar una cotización `draft`. La respuesta confirma el número, sin enviar una cotización formal al cliente.
+- El endpoint público no requiere ni expone `AdminApiKey`; está limitado a 5 envíos por minuto y dirección IP. Las demás operaciones de cotización mantienen la protección administrativa.
+- El frontend usa `VITE_API_BASE_URL` y, si no se define, `http://localhost:5077`.
+- El listado/búsqueda interna de borradores sigue dentro de la tarea 5; la recepción pública no incluye panel administrativo, PDF ni pagos.
+- Pruebas agregadas: snapshot de catálogo y validación de datos en `QuoteServiceTests`; navegación, carga, selección/cantidad y envío sin precios del cliente en `QuoteRequestPage.test.tsx`.
+- Suite posterior al cambio: 14 archivos / 71 pruebas frontend y 21 pruebas backend.
+- Verificación E2E con Chrome DevTools: 1440×1000, 768×1024 y 375×812; sin overflow horizontal, hero/logo cargados y consola sin errores. El catálogo cargó los 6 productos reales de desarrollo; seleccionar y editar cantidad actualizó el resumen.
+- Prueba HTTP sin insertar datos: cinco solicitudes inválidas devolvieron 400 y el sexto envío devolvió 429. El GET real permitió detectar y corregir el mapeo Dapper de `IsActive` en el catálogo.

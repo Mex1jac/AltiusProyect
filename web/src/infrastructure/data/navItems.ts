@@ -8,6 +8,7 @@ export const navItems: NavItem[] = [
   { label: 'Inicio', path: '/' },
   { label: 'Quienes somos', path: '/quienes-somos/' },
   { label: 'Productos', path: '/productos/' },
+  { label: 'Cotizaciones', path: '/cotizaciones/' },
   { label: 'Proyectos', path: '/proyectos-especiales-en-america-latina/' },
   { label: 'Contacto', path: '/contacto/' },
 ];

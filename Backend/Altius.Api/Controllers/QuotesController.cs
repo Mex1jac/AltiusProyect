@@ -2,6 +2,7 @@ using Altius.Api.Application.Common;
 using Altius.Api.Application.Quotes;
 using Altius.Api.Domain.Quotes;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Altius.Api.Controllers;
 
@@ -9,6 +10,29 @@ namespace Altius.Api.Controllers;
 [Route("api/quotes")]
 public sealed class QuotesController(QuoteService service) : ControllerBase
 {
+    [HttpPost("requests")]
+    [EnableRateLimiting("publicQuoteRequests")]
+    public async Task<IActionResult> CreatePublicRequest(
+        CreatePublicQuoteRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var quote = await service.CreatePublicRequestAsync(request, cancellationToken);
+            return StatusCode(
+                StatusCodes.Status201Created,
+                new PublicQuoteRequestAccepted(quote.Number));
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new ProblemDetails { Status = 400, Title = exception.Message });
+        }
+        catch (NotFoundException exception)
+        {
+            return NotFound(new ProblemDetails { Status = 404, Title = exception.Message });
+        }
+    }
+
     [HttpPost]
     [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<IActionResult> Create(CreateQuoteRequest request, CancellationToken cancellationToken)

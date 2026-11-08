@@ -31,6 +31,45 @@ public sealed class QuoteServiceTests
     }
 
     [Fact]
+    public async Task CreatePublicRequestAsync_UsesCurrentCatalogSnapshot()
+    {
+        var quotes = new CapturingQuoteRepository();
+        var catalog = new FakeCatalogRepository(new Product(7, 2, "EL-007", "Passenger elevator", null, "unit", 250m, "MXN", true));
+        var service = new QuoteService(quotes, catalog);
+
+        await service.CreatePublicRequestAsync(
+            new CreatePublicQuoteRequest("Customer", "customer@example.com", null, [new PublicQuoteLineRequest(7, 2)]),
+            CancellationToken.None);
+
+        Assert.Equal("Customer", quotes.Draft!.CustomerName);
+        var line = Assert.Single(quotes.Draft.Lines);
+        Assert.Equal(7, line.ProductId);
+        Assert.Equal("EL-007", line.Sku);
+        Assert.Equal(250m, line.UnitPrice);
+        Assert.Equal(500m, line.Subtotal);
+    }
+
+    [Fact]
+    public async Task CreatePublicRequestAsync_RequiresCustomerContact()
+    {
+        var service = new QuoteService(new CapturingQuoteRepository(), new FakeCatalogRepository(null));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreatePublicRequestAsync(
+            new CreatePublicQuoteRequest("Customer", null, " ", [new PublicQuoteLineRequest(7, 1)]),
+            CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CreatePublicRequestAsync_RequiresAtLeastOneProduct()
+    {
+        var service = new QuoteService(new CapturingQuoteRepository(), new FakeCatalogRepository(null));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreatePublicRequestAsync(
+            new CreatePublicQuoteRequest("Customer", null, "5551234567", []),
+            CancellationToken.None));
+    }
+
+    [Fact]
     public async Task CreateAsync_AcceptsPricedManualLines()
     {
         var quotes = new CapturingQuoteRepository();

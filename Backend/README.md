@@ -7,7 +7,7 @@ API ASP.NET Core 10 con capas `Domain`, `Application`, `Infrastructure` y `Contr
 No se guardan secretos en `appsettings.json`. Define estos valores en el entorno de ejecución:
 
 - `ConnectionStrings__Altius`: cadena de conexión MySQL.
-- `AdminApiKey`: clave para operaciones administrativas y rutas de cotización.
+- `AdminApiKey`: clave para operaciones administrativas y gestión interna de cotizaciones. La recepción pública no la utiliza.
 - `Cors__AllowedOrigins__0`: origen permitido del frontend, por ejemplo `http://localhost:5173`.
 
 En PowerShell, define las variables en la terminal que ejecutará la API; no las agregues a archivos versionados.
@@ -35,6 +35,7 @@ Las pruebas existentes son unitarias; todavía no hay pruebas de integración qu
 - `POST`, `PUT` y `PATCH .../active` para administrar categorías; requieren `X-Admin-Api-Key`.
 - `GET /api/catalog/products` con filtro opcional `categoryId`.
 - `POST`, `PUT` y `PATCH .../active` para administrar productos; requieren `X-Admin-Api-Key`.
-- Las rutas `/api/quotes` permiten crear, consultar, versionar y cambiar estado; todas requieren `X-Admin-Api-Key`.
+- `POST /api/quotes/requests` recibe solicitudes públicas y guarda borradores con productos activos y precios calculados desde el catálogo. No requiere `X-Admin-Api-Key`; limita 5 envíos por minuto y dirección IP.
+- Las demás rutas `/api/quotes` permiten crear, consultar, versionar y cambiar estado; requieren `X-Admin-Api-Key`.
 
-La clave compartida es una protección temporal de la API inicial. Antes de exponerla a Internet debe sustituirse por autenticación y autorización con usuarios/roles, y agregarse limitación de solicitudes al ingreso público de cotizaciones.
+La clave compartida es una protección temporal de la API inicial. Antes de exponer la administración a Internet debe sustituirse por autenticación y autorización con usuarios/roles; el límite público por IP debe ajustarse a la infraestructura de producción y a su configuración de proxies confiables.
