@@ -29,13 +29,18 @@ builder.Services.AddRateLimiter(options =>
 			}));
 });
 
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
-	policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
+	policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
+		.AllowAnyHeader()
+		.AllowAnyMethod()));
 
 var app = builder.Build();
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+	app.UseHttpsRedirection();
+}
+
 app.UseRouting();
 app.UseCors("Frontend");
 app.UseRateLimiter();

@@ -21,7 +21,8 @@
 - Solución `ElevadoresAltius.slnx` con API ASP.NET Core 10 y proyecto xUnit en `Backend/`.
 - Capas organizadas dentro del API: `Domain`, `Application`, `Infrastructure` y `Controllers`.
 - Dapper + MySqlConnector. La conexión se lee desde `ConnectionStrings:Altius`; en el entorno local está configurada en `Backend/Altius.Api/appsettings.Development.json` (ignorado por Git). También se puede definir con `ConnectionStrings__Altius`; no hay credenciales en `appsettings.json`.
-- CORS lee `Cors:AllowedOrigins`; no se permiten orígenes por defecto.
+- CORS lee `Cors:AllowedOrigins` (raíz de la configuración, no dentro de `Logging`) y aplica la política `Frontend` con `AllowAnyHeader`/`AllowAnyMethod`; no se permiten orígenes por defecto. En desarrollo se habilitan `http://localhost:5173` y `http://127.0.0.1:5173` desde `appsettings.Development.json` (ignorado por Git).
+- `UseHttpsRedirection` solo se habilita fuera de Development para que el preflight del frontend en HTTP no reciba redirecciones.
 - Operaciones administrativas protegidas con `AdminApiKey` y el header `X-Admin-Api-Key`. Debe configurarse por entorno; esto es protección inicial, no reemplaza autenticación/roles para producción.
 - El DDL está en `Backend/Altius.Api/Infrastructure/Database/schema.sql` y se aplicó a la BD `Altius`: 7 tablas y 6 relaciones FK verificadas. No se insertaron datos iniciales.
 
@@ -43,12 +44,15 @@
 
 ### Validación actual
 
-- `dotnet test ElevadoresAltius.slnx --no-restore`: 18 pruebas unitarias aprobadas.
+- `dotnet test ElevadoresAltius.slnx --no-restore`: 23 pruebas aprobadas (21 unitarias + 2 de integración de CORS).
 - El build de la solución se ejecuta como parte de `dotnet test` y termina correctamente.
+- CORS verificado con `WebApplicationFactory`: preflight desde `http://localhost:5173` devuelve `Access-Control-Allow-Origin`, `-Methods` y `-Headers`; un origen desconocido no recibe cabeceras CORS. La política se evalúa al primer uso para que la configuración por entorno esté completa.
 - En `Altius` se generaron datos de prueba con el lote `20261105-86b16d`: 6 categorías, 6 productos, 6 cotizaciones y 12 líneas.
 - Estados sembrados: 2 `draft`, 1 `sent`, 1 `accepted`, 1 `rejected` y 1 `expired`.
 - Verificación de datos: 0 discrepancias en subtotales/impuestos/totales y 0 discrepancias entre snapshots de catálogo y productos actuales.
-- No se han agregado pruebas de integración automatizadas; la persistencia se comprobó con consultas de lectura a MySQL.
+- La única prueba de integración automatizada cubre CORS; la persistencia MySQL se comprobó con consultas de lectura a MySQL.
+- Verificación HTTP en vivo (API en `http://localhost:5077`, origen `http://localhost:5173`): OPTIONS → 204 con `Access-Control-Allow-Origin: http://localhost:5173`; origen `https://evil.example` → 204 sin cabeceras CORS.
+- Verificación E2E con Chrome DevTools en `/cotizaciones/`: 1440×900, 768×1024 y 375×812 (emulado), sin overflow horizontal ni errores de consola; el GET real del catálogo devolvió 200 con `access-control-allow-origin` y los 6 productos de prueba se renderizaron.
 
 ## Delivered (Task-01 — copia del sitio original)
 
@@ -227,6 +231,6 @@ por el borde superior en pantallas bajas o landscape:
 - El frontend usa `VITE_API_BASE_URL` y, si no se define, `http://localhost:5077`.
 - El listado/búsqueda interna de borradores sigue dentro de la tarea 5; la recepción pública no incluye panel administrativo, PDF ni pagos.
 - Pruebas agregadas: snapshot de catálogo y validación de datos en `QuoteServiceTests`; navegación, carga, selección/cantidad y envío sin precios del cliente en `QuoteRequestPage.test.tsx`.
-- Suite posterior al cambio: 14 archivos / 71 pruebas frontend y 21 pruebas backend.
+- Suite posterior al cambio: 14 archivos / 71 pruebas frontend y 23 pruebas backend.
 - Verificación E2E con Chrome DevTools: 1440×1000, 768×1024 y 375×812; sin overflow horizontal, hero/logo cargados y consola sin errores. El catálogo cargó los 6 productos reales de desarrollo; seleccionar y editar cantidad actualizó el resumen.
 - Prueba HTTP sin insertar datos: cinco solicitudes inválidas devolvieron 400 y el sexto envío devolvió 429. El GET real permitió detectar y corregir el mapeo Dapper de `IsActive` en el catálogo.

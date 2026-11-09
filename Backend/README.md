@@ -8,7 +8,9 @@ No se guardan secretos en `appsettings.json`. Define estos valores en el entorno
 
 - `ConnectionStrings__Altius`: cadena de conexión MySQL.
 - `AdminApiKey`: clave para operaciones administrativas y gestión interna de cotizaciones. La recepción pública no la utiliza.
-- `Cors__AllowedOrigins__0`: origen permitido del frontend, por ejemplo `http://localhost:5173`.
+- `Cors__AllowedOrigins__0`: origen permitido del frontend, por ejemplo `http://localhost:5173`. Opcionalmente `Cors__AllowedOrigins__1` para `http://127.0.0.1:5173`.
+
+La sección `Cors:AllowedOrigins` debe estar en la raíz de la configuración; si se usa `appsettings.Development.json`, no debe anidarse dentro de `Logging`. En Development no se aplica `UseHttpsRedirection` para no romper el preflight del frontend en HTTP.
 
 En PowerShell, define las variables en la terminal que ejecutará la API; no las agregues a archivos versionados.
 
@@ -27,7 +29,7 @@ dotnet run --project Backend/Altius.Api
 dotnet test ElevadoresAltius.slnx
 ```
 
-Las pruebas existentes son unitarias; todavía no hay pruebas de integración que escriban en MySQL.
+Las pruebas unitarias no escriben en MySQL. Las pruebas de integración de CORS usan `WebApplicationFactory` y no requieren base de datos.
 
 ## API inicial
 

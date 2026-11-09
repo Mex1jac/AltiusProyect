@@ -14,7 +14,7 @@ La API usa MySQL mediante Dapper. Configura estos valores en el entorno local de
 
 - `ConnectionStrings__Altius`: cadena de conexión MySQL a la base `Altius`.
 - `AdminApiKey`: clave para los endpoints administrativos y las operaciones internas de cotización; no se usa en la solicitud pública.
-- `Cors__AllowedOrigins__0`: origen permitido del frontend; para desarrollo usa `http://localhost:5173`.
+- `Cors__AllowedOrigins__0`: origen permitido del frontend; para desarrollo usa `http://localhost:5173`. Opcionalmente define `Cors__AllowedOrigins__1` con `http://127.0.0.1:5173` si abres el sitio con esa dirección.
 - `VITE_API_BASE_URL`: URL base opcional de la API para el frontend; por defecto `http://localhost:5077`.
 
 No escribas credenciales en este README ni en archivos versionados. En una terminal PowerShell puedes pedirlas interactivamente:
@@ -24,6 +24,8 @@ $env:ConnectionStrings__Altius = Read-Host "Cadena de conexión MySQL"
 $env:AdminApiKey = Read-Host "Clave administrativa"
 $env:Cors__AllowedOrigins__0 = "http://localhost:5173"
 ```
+
+Si prefieres configurarlo en `Backend/Altius.Api/appsettings.Development.json`, la sección debe estar en la raíz del archivo (`Cors`, no dentro de `Logging`).
 
 El esquema está en [schema.sql](Backend/Altius.Api/Infrastructure/Database/schema.sql). Ya fue aplicado a la base de desarrollo `Altius`; en una base nueva debe revisarse y ejecutarse manualmente. La API no ejecuta DDL al arrancar. La base actual contiene datos de prueba marcados con `TEST`.
 
