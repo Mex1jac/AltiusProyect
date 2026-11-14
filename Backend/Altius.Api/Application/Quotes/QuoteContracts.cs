@@ -15,7 +15,9 @@ public sealed record QuoteLineRequest(
     string? Description,
     decimal Quantity,
     decimal? UnitPrice,
-    decimal TaxRate = 16);
+    decimal TaxRate = 16,
+    int? Persons = null,
+    int? Floors = null);
 
 public sealed record CreateQuoteRequest(
     QuoteCustomerRequest Customer,
@@ -23,7 +25,11 @@ public sealed record CreateQuoteRequest(
     string? Notes,
     IReadOnlyList<QuoteLineRequest> Lines);
 
-public sealed record PublicQuoteLineRequest(long ProductId, decimal Quantity);
+public sealed record PublicQuoteLineRequest(
+    long ProductId,
+    decimal Quantity,
+    int? Persons = null,
+    int? Floors = null);
 
 public sealed record CreatePublicQuoteRequest(
     string CustomerName,
@@ -43,7 +49,15 @@ public sealed record QuoteItemView(
     decimal TaxRate,
     decimal Subtotal,
     decimal TaxAmount,
-    decimal Total);
+    decimal Total,
+    long? ElevatorCapacityId = null,
+    long? ElevatorStopPriceId = null,
+    int? ElevatorPersons = null,
+    int? ElevatorLoadKg = null,
+    short? ElevatorStops = null,
+    short? ElevatorTravelMeters = null,
+    int? ElevatorPitMm = null,
+    int? ElevatorOverheadMm = null);
 
 public sealed record QuoteHistoryView(
     string? FromStatus,

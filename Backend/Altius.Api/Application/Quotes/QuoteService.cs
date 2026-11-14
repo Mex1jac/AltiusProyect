@@ -1,10 +1,15 @@
 using Altius.Api.Application.Catalog;
 using Altius.Api.Application.Common;
+using Altius.Api.Application.ElevatorConfiguration;
+using Altius.Api.Domain.Catalog;
 using Altius.Api.Domain.Quotes;
 
 namespace Altius.Api.Application.Quotes;
 
-public sealed class QuoteService(IQuoteRepository quoteRepository, ICatalogRepository catalogRepository)
+public sealed class QuoteService(
+    IQuoteRepository quoteRepository,
+    ICatalogRepository catalogRepository,
+    IElevatorConfigurationRepository elevatorRepository)
 {
     public Task<QuoteView?> GetAsync(long quoteId, int? version, CancellationToken cancellationToken) =>
         quoteRepository.GetAsync(quoteId, version, cancellationToken);
@@ -49,7 +54,10 @@ public sealed class QuoteService(IQuoteRepository quoteRepository, ICatalogRepos
                 null,
                 null,
                 line.Quantity,
-                null)).ToArray());
+                null,
+                16,
+                line.Persons,
+                line.Floors)).ToArray());
 
         return CreateAsync(quoteRequest, cancellationToken);
     }
@@ -99,14 +107,16 @@ public sealed class QuoteService(IQuoteRepository quoteRepository, ICatalogRepos
                     throw new NotFoundException($"Active product {productId} was not found.");
                 }
 
+                var elevator = await ResolveElevatorAsync(product, requestedLine, cancellationToken);
                 lines.Add(new QuoteLineDraft(
                     product.Id,
                     product.Sku,
                     product.Name,
                     product.Description,
                     requestedLine.Quantity,
-                    product.UnitPrice,
-                    requestedLine.TaxRate));
+                    elevator?.PriceAmount ?? product.UnitPrice,
+                    requestedLine.TaxRate,
+                    elevator?.Spec));
             }
             else
             {
@@ -143,6 +153,26 @@ public sealed class QuoteService(IQuoteRepository quoteRepository, ICatalogRepos
             Normalize(request.Notes),
             snapshots,
             totals);
+    }
+
+    private async Task<ElevatorSelection?> ResolveElevatorAsync(
+        Product product,
+        QuoteLineRequest line,
+        CancellationToken cancellationToken)
+    {
+        if (product.ElevatorModelId is not long modelId)
+        {
+            return null;
+        }
+
+        if (line.Persons is not int persons || line.Floors is not int floors)
+        {
+            throw new ArgumentException("Persons and floors are required for this product.");
+        }
+
+        return await elevatorRepository.ResolveAsync(modelId, persons, floors, cancellationToken)
+            ?? throw new ArgumentException(
+                "The selected persons and floors combination is not available for this product.");
     }
 
     private static string? Normalize(string? value) =>

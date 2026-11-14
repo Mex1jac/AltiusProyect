@@ -9,4 +9,5 @@ public sealed record Product(
     string Unit,
     decimal UnitPrice,
     string Currency,
-    bool IsActive);
+    bool IsActive,
+    long? ElevatorModelId = null);

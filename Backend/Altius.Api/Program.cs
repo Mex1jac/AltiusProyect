@@ -1,4 +1,5 @@
 using Altius.Api.Application.Catalog;
+using Altius.Api.Application.ElevatorConfiguration;
 using Altius.Api.Application.Quotes;
 using Altius.Api.Controllers;
 using Altius.Api.Infrastructure.Data;
@@ -11,8 +12,10 @@ builder.Services.AddControllers();
 builder.Services.AddScoped<MySqlConnectionFactory>();
 builder.Services.AddScoped<ICatalogRepository, MySqlCatalogRepository>();
 builder.Services.AddScoped<IQuoteRepository, MySqlQuoteRepository>();
+builder.Services.AddScoped<IElevatorConfigurationRepository, MySqlElevatorConfigurationRepository>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<QuoteService>();
+builder.Services.AddScoped<ElevatorConfigurationService>();
 builder.Services.AddScoped<AdminApiKeyFilter>();
 builder.Services.AddRateLimiter(options =>
 {

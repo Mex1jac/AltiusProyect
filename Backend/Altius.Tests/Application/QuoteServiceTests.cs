@@ -1,4 +1,5 @@
 using Altius.Api.Application.Catalog;
+using Altius.Api.Application.ElevatorConfiguration;
 using Altius.Api.Application.Quotes;
 using Altius.Api.Domain.Catalog;
 using Altius.Api.Domain.Quotes;
@@ -7,12 +8,22 @@ namespace Altius.Tests.Application;
 
 public sealed class QuoteServiceTests
 {
+    private static readonly ElevatorSpec SymbioSpec = new(
+        CapacityId: 3,
+        StopPriceId: 27,
+        Persons: 8,
+        LoadKg: 630,
+        Stops: 6,
+        TravelMeters: 15,
+        PitMm: 300,
+        OverheadMm: 2300);
+
     [Fact]
     public async Task CreateAsync_UsesCurrentCatalogSnapshotForProductLines()
     {
         var quotes = new CapturingQuoteRepository();
         var catalog = new FakeCatalogRepository(new Product(7, 2, "EL-007", "Passenger elevator", null, "unit", 250m, "MXN", true));
-        var service = new QuoteService(quotes, catalog);
+        var service = new QuoteService(quotes, catalog, new FakeElevatorRepository());
         var request = new CreateQuoteRequest(
             new QuoteCustomerRequest("Customer", null, null, null),
             null,
@@ -28,6 +39,7 @@ public sealed class QuoteServiceTests
         Assert.Equal(250m, line.UnitPrice);
         Assert.Equal(500m, line.Subtotal);
         Assert.Equal(80m, line.TaxAmount);
+        Assert.Null(line.Elevator);
     }
 
     [Fact]
@@ -35,7 +47,7 @@ public sealed class QuoteServiceTests
     {
         var quotes = new CapturingQuoteRepository();
         var catalog = new FakeCatalogRepository(new Product(7, 2, "EL-007", "Passenger elevator", null, "unit", 250m, "MXN", true));
-        var service = new QuoteService(quotes, catalog);
+        var service = new QuoteService(quotes, catalog, new FakeElevatorRepository());
 
         await service.CreatePublicRequestAsync(
             new CreatePublicQuoteRequest("Customer", "customer@example.com", null, [new PublicQuoteLineRequest(7, 2)]),
@@ -52,7 +64,10 @@ public sealed class QuoteServiceTests
     [Fact]
     public async Task CreatePublicRequestAsync_RequiresCustomerContact()
     {
-        var service = new QuoteService(new CapturingQuoteRepository(), new FakeCatalogRepository(null));
+        var service = new QuoteService(
+            new CapturingQuoteRepository(),
+            new FakeCatalogRepository(null),
+            new FakeElevatorRepository());
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreatePublicRequestAsync(
             new CreatePublicQuoteRequest("Customer", null, " ", [new PublicQuoteLineRequest(7, 1)]),
@@ -62,7 +77,10 @@ public sealed class QuoteServiceTests
     [Fact]
     public async Task CreatePublicRequestAsync_RequiresAtLeastOneProduct()
     {
-        var service = new QuoteService(new CapturingQuoteRepository(), new FakeCatalogRepository(null));
+        var service = new QuoteService(
+            new CapturingQuoteRepository(),
+            new FakeCatalogRepository(null),
+            new FakeElevatorRepository());
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreatePublicRequestAsync(
             new CreatePublicQuoteRequest("Customer", null, "5551234567", []),
@@ -70,10 +88,111 @@ public sealed class QuoteServiceTests
     }
 
     [Fact]
+    public async Task CreatePublicRequestAsync_RequiresPersonsAndFloorsForConfigurableProducts()
+    {
+        var service = new QuoteService(
+            new CapturingQuoteRepository(),
+            new FakeCatalogRepository(ConfigurableProduct()),
+            new FakeElevatorRepository(new ElevatorSelection(SymbioSpec, null)));
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => service.CreatePublicRequestAsync(
+            new CreatePublicQuoteRequest("Customer", "customer@example.com", null, [new PublicQuoteLineRequest(8, 1)]),
+            CancellationToken.None));
+
+        Assert.Equal("Persons and floors are required for this product.", exception.Message);
+    }
+
+    [Fact]
+    public async Task CreatePublicRequestAsync_RejectsUnknownPersonsAndFloorsCombination()
+    {
+        var service = new QuoteService(
+            new CapturingQuoteRepository(),
+            new FakeCatalogRepository(ConfigurableProduct()),
+            new FakeElevatorRepository(null));
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => service.CreatePublicRequestAsync(
+            new CreatePublicQuoteRequest(
+                "Customer",
+                "customer@example.com",
+                null,
+                [new PublicQuoteLineRequest(8, 1, Persons: 5, Floors: 6)]),
+            CancellationToken.None));
+
+        Assert.Equal(
+            "The selected persons and floors combination is not available for this product.",
+            exception.Message);
+    }
+
+    [Fact]
+    public async Task CreatePublicRequestAsync_SnapshotsElevatorSelectionAndCatalogPrice()
+    {
+        var quotes = new CapturingQuoteRepository();
+        var service = new QuoteService(
+            quotes,
+            new FakeCatalogRepository(ConfigurableProduct()),
+            new FakeElevatorRepository(new ElevatorSelection(SymbioSpec, PriceAmount: null)));
+
+        await service.CreatePublicRequestAsync(
+            new CreatePublicQuoteRequest(
+                "Customer",
+                "customer@example.com",
+                null,
+                [new PublicQuoteLineRequest(8, 1, Persons: 8, Floors: 6)]),
+            CancellationToken.None);
+
+        var line = Assert.Single(quotes.Draft!.Lines);
+        Assert.Equal(185000m, line.UnitPrice);
+        Assert.Equal(185000m, line.Subtotal);
+        Assert.Equal(29600m, line.TaxAmount);
+        Assert.Equal(SymbioSpec, line.Elevator);
+    }
+
+    [Fact]
+    public async Task CreatePublicRequestAsync_PrefersPriceListAmountWhenPresent()
+    {
+        var quotes = new CapturingQuoteRepository();
+        var service = new QuoteService(
+            quotes,
+            new FakeCatalogRepository(ConfigurableProduct()),
+            new FakeElevatorRepository(new ElevatorSelection(SymbioSpec, PriceAmount: 500m)));
+
+        await service.CreatePublicRequestAsync(
+            new CreatePublicQuoteRequest(
+                "Customer",
+                "customer@example.com",
+                null,
+                [new PublicQuoteLineRequest(8, 2, Persons: 8, Floors: 6)]),
+            CancellationToken.None);
+
+        var line = Assert.Single(quotes.Draft!.Lines);
+        Assert.Equal(500m, line.UnitPrice);
+        Assert.Equal(1000m, line.Subtotal);
+    }
+
+    [Fact]
+    public async Task CreateAsync_IgnoresPersonsAndFloorsForPlainProducts()
+    {
+        var quotes = new CapturingQuoteRepository();
+        var catalog = new FakeCatalogRepository(new Product(7, 2, "EL-007", "Passenger elevator", null, "unit", 250m, "MXN", true));
+        var service = new QuoteService(quotes, catalog, new FakeElevatorRepository());
+        var request = new CreateQuoteRequest(
+            new QuoteCustomerRequest("Customer", null, null, null),
+            null,
+            null,
+            [new QuoteLineRequest(7, null, null, null, 1, null, 16, Persons: 8, Floors: 6)]);
+
+        await service.CreateAsync(request, CancellationToken.None);
+
+        var line = Assert.Single(quotes.Draft!.Lines);
+        Assert.Null(line.Elevator);
+        Assert.Equal(250m, line.UnitPrice);
+    }
+
+    [Fact]
     public async Task CreateAsync_AcceptsPricedManualLines()
     {
         var quotes = new CapturingQuoteRepository();
-        var service = new QuoteService(quotes, new FakeCatalogRepository(null));
+        var service = new QuoteService(quotes, new FakeCatalogRepository(null), new FakeElevatorRepository());
         var request = new CreateQuoteRequest(
             new QuoteCustomerRequest("Customer", null, null, "Metepec"),
             null,
@@ -92,7 +211,10 @@ public sealed class QuoteServiceTests
     [Fact]
     public async Task CreateAsync_RejectsManualLinesWithoutPrice()
     {
-        var service = new QuoteService(new CapturingQuoteRepository(), new FakeCatalogRepository(null));
+        var service = new QuoteService(
+            new CapturingQuoteRepository(),
+            new FakeCatalogRepository(null),
+            new FakeElevatorRepository());
         var request = new CreateQuoteRequest(
             new QuoteCustomerRequest("Customer", null, null, null),
             null,
@@ -101,6 +223,9 @@ public sealed class QuoteServiceTests
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(request, CancellationToken.None));
     }
+
+    private static Product ConfigurableProduct() =>
+        new(8, 3, "TEST-20261105-86B16D-P02", "Comercial elevator", null, "unit", 185000m, "MXN", true, ElevatorModelId: 1);
 
     private sealed class CapturingQuoteRepository : IQuoteRepository
     {
@@ -136,7 +261,15 @@ public sealed class QuoteServiceTests
                     line.TaxRate,
                     line.Subtotal,
                     line.TaxAmount,
-                    line.Total)).ToArray(),
+                    line.Total,
+                    line.Elevator?.CapacityId,
+                    line.Elevator?.StopPriceId,
+                    line.Elevator?.Persons,
+                    line.Elevator?.LoadKg,
+                    line.Elevator?.Stops,
+                    line.Elevator?.TravelMeters,
+                    line.Elevator?.PitMm,
+                    line.Elevator?.OverheadMm)).ToArray(),
                 []));
         }
 
@@ -152,6 +285,20 @@ public sealed class QuoteServiceTests
             QuoteStatus nextStatus,
             string? note,
             CancellationToken cancellationToken) =>
+            throw new NotImplementedException();
+    }
+
+    private sealed class FakeElevatorRepository(ElevatorSelection? selection = null)
+        : IElevatorConfigurationRepository
+    {
+        public Task<ElevatorSelection?> ResolveAsync(
+            long modelId,
+            int persons,
+            int floors,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(selection);
+
+        public Task<ElevatorOptionsView?> GetOptionsAsync(long modelId, CancellationToken cancellationToken) =>
             throw new NotImplementedException();
     }
 

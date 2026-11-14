@@ -10,4 +10,5 @@ public sealed record QuoteLineSnapshot(
     decimal TaxRate,
     decimal Subtotal,
     decimal TaxAmount,
-    decimal Total);
+    decimal Total,
+    ElevatorSpec? Elevator = null);

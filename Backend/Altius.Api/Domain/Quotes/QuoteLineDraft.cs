@@ -7,4 +7,5 @@ public sealed record QuoteLineDraft(
     string? Description,
     decimal Quantity,
     decimal UnitPrice,
-    decimal TaxRate);
+    decimal TaxRate,
+    ElevatorSpec? Elevator = null);

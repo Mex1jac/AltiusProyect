@@ -17,7 +17,7 @@ public sealed class MySqlCatalogRepository(MySqlConnectionFactory connectionFact
     private const string ProductSelect = """
          SELECT p.product_id AS Id, p.category_id AS CategoryId, p.sku AS Sku, p.name AS Name,
              p.description AS Description, p.unit AS Unit, p.unit_price AS UnitPrice,
-             p.currency AS Currency, p.is_active AS IsActive
+             p.currency AS Currency, p.is_active AS IsActive, p.elevator_model_id AS ElevatorModelId
          FROM products p
          INNER JOIN product_categories c ON c.category_id = p.category_id
         """;
@@ -143,8 +143,8 @@ public sealed class MySqlCatalogRepository(MySqlConnectionFactory connectionFact
         {
             await connection.ExecuteAsync(new CommandDefinition(
                 """
-                INSERT INTO products (category_id, sku, name, description, unit, unit_price, currency)
-                VALUES (@CategoryId, @Sku, @Name, @Description, @Unit, @UnitPrice, @Currency)
+                INSERT INTO products (category_id, sku, name, description, unit, unit_price, currency, elevator_model_id)
+                VALUES (@CategoryId, @Sku, @Name, @Description, @Unit, @UnitPrice, @Currency, @ElevatorModelId)
                 """,
                 request,
                 cancellationToken: cancellationToken));
@@ -171,7 +171,8 @@ public sealed class MySqlCatalogRepository(MySqlConnectionFactory connectionFact
                     """
                     UPDATE products
                     SET category_id = @CategoryId, sku = @Sku, name = @Name, description = @Description,
-                        unit = @Unit, unit_price = @UnitPrice, currency = @Currency, updated_at = UTC_TIMESTAMP()
+                        unit = @Unit, unit_price = @UnitPrice, currency = @Currency,
+                        elevator_model_id = @ElevatorModelId, updated_at = UTC_TIMESTAMP()
                     WHERE product_id = @ProductId
                     """,
                     new
@@ -183,7 +184,8 @@ public sealed class MySqlCatalogRepository(MySqlConnectionFactory connectionFact
                         request.Description,
                         request.Unit,
                         request.UnitPrice,
-                        request.Currency
+                        request.Currency,
+                        request.ElevatorModelId
                     },
                     cancellationToken: cancellationToken));
             return await GetProductAsync(productId, cancellationToken);

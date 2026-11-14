@@ -39,7 +39,8 @@ public static class QuoteCalculator
             line.TaxRate,
             subtotal,
             taxAmount,
-            subtotal + taxAmount);
+            subtotal + taxAmount,
+            line.Elevator);
     }
 
     public static QuoteTotals CalculateTotals(IEnumerable<QuoteLineDraft> lines)

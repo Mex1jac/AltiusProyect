@@ -96,17 +96,45 @@ public sealed class MySqlQuoteRepository(MySqlConnectionFactory connectionFactor
             return null;
         }
 
-        var items = await connection.QueryAsync<QuoteItemView>(new CommandDefinition(
+        var items = (await connection.QueryAsync<QuoteItemRow>(new CommandDefinition(
             """
             SELECT product_id AS ProductId, sku AS Sku, product_name AS Name,
                    description AS Description, quantity AS Quantity, unit_price AS UnitPrice,
-                   tax_rate AS TaxRate, subtotal AS Subtotal, tax_amount AS TaxAmount, total AS Total
+                   tax_rate AS TaxRate, subtotal AS Subtotal, tax_amount AS TaxAmount, total AS Total,
+                   elevator_capacity_id AS ElevatorCapacityId,
+                   elevator_stop_price_id AS ElevatorStopPriceId,
+                   elevator_persons AS ElevatorPersons,
+                   elevator_load_kg AS ElevatorLoadKg,
+                   elevator_stops AS ElevatorStops,
+                   elevator_travel_meters AS ElevatorTravelMeters,
+                   elevator_pit_mm AS ElevatorPitMm,
+                   elevator_overhead_mm AS ElevatorOverheadMm
             FROM quote_items
             WHERE quote_id = @QuoteId AND version_number = @Version
             ORDER BY item_id
             """,
             new { QuoteId = quoteId, header.Version },
-            cancellationToken: cancellationToken));
+            cancellationToken: cancellationToken)))
+            .Select(row => new QuoteItemView(
+                row.ProductId,
+                row.Sku,
+                row.Name,
+                row.Description,
+                row.Quantity,
+                row.UnitPrice,
+                row.TaxRate,
+                row.Subtotal,
+                row.TaxAmount,
+                row.Total,
+                row.ElevatorCapacityId,
+                row.ElevatorStopPriceId,
+                row.ElevatorPersons,
+                row.ElevatorLoadKg,
+                row.ElevatorStops,
+                row.ElevatorTravelMeters,
+                row.ElevatorPitMm,
+                row.ElevatorOverheadMm))
+            .ToList();
 
         var history = await connection.QueryAsync<QuoteHistoryView>(new CommandDefinition(
             """
@@ -233,10 +261,14 @@ public sealed class MySqlQuoteRepository(MySqlConnectionFactory connectionFactor
                 """
                 INSERT INTO quote_items
                     (quote_id, version_number, product_id, sku, product_name, description, quantity,
-                     unit_price, tax_rate, subtotal, tax_amount, total)
+                     unit_price, tax_rate, subtotal, tax_amount, total,
+                     elevator_capacity_id, elevator_stop_price_id, elevator_persons, elevator_load_kg,
+                     elevator_stops, elevator_travel_meters, elevator_pit_mm, elevator_overhead_mm)
                 VALUES
                     (@QuoteId, @Version, @ProductId, @Sku, @Name, @Description, @Quantity,
-                     @UnitPrice, @TaxRate, @Subtotal, @TaxAmount, @Total)
+                     @UnitPrice, @TaxRate, @Subtotal, @TaxAmount, @Total,
+                     @ElevatorCapacityId, @ElevatorStopPriceId, @ElevatorPersons, @ElevatorLoadKg,
+                     @ElevatorStops, @ElevatorTravelMeters, @ElevatorPitMm, @ElevatorOverheadMm)
                 """,
                 new
                 {
@@ -251,7 +283,15 @@ public sealed class MySqlQuoteRepository(MySqlConnectionFactory connectionFactor
                     line.TaxRate,
                     line.Subtotal,
                     line.TaxAmount,
-                    line.Total
+                    line.Total,
+                    ElevatorCapacityId = line.Elevator?.CapacityId,
+                    ElevatorStopPriceId = line.Elevator?.StopPriceId,
+                    ElevatorPersons = line.Elevator?.Persons,
+                    ElevatorLoadKg = line.Elevator?.LoadKg,
+                    ElevatorStops = line.Elevator?.Stops,
+                    ElevatorTravelMeters = line.Elevator?.TravelMeters,
+                    ElevatorPitMm = line.Elevator?.PitMm,
+                    ElevatorOverheadMm = line.Elevator?.OverheadMm
                 },
                 transaction,
                 cancellationToken: cancellationToken));
@@ -304,5 +344,27 @@ public sealed class MySqlQuoteRepository(MySqlConnectionFactory connectionFactor
     {
         public int Version { get; init; }
         public string Status { get; init; } = string.Empty;
+    }
+
+    private sealed class QuoteItemRow
+    {
+        public long? ProductId { get; set; }
+        public string? Sku { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public decimal Quantity { get; set; }
+        public decimal UnitPrice { get; set; }
+        public decimal TaxRate { get; set; }
+        public decimal Subtotal { get; set; }
+        public decimal TaxAmount { get; set; }
+        public decimal Total { get; set; }
+        public long? ElevatorCapacityId { get; set; }
+        public long? ElevatorStopPriceId { get; set; }
+        public int? ElevatorPersons { get; set; }
+        public int? ElevatorLoadKg { get; set; }
+        public short? ElevatorStops { get; set; }
+        public short? ElevatorTravelMeters { get; set; }
+        public int? ElevatorPitMm { get; set; }
+        public int? ElevatorOverheadMm { get; set; }
     }
 }

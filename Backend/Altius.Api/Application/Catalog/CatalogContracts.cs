@@ -19,7 +19,8 @@ public sealed record CreateProductRequest(
     string? Description,
     string Unit,
     decimal UnitPrice,
-    string Currency = "MXN");
+    string Currency = "MXN",
+    long? ElevatorModelId = null);
 
 public sealed record UpdateProductRequest(
     long CategoryId,
@@ -28,4 +29,5 @@ public sealed record UpdateProductRequest(
     string? Description,
     string Unit,
     decimal UnitPrice,
-    string Currency = "MXN");
+    string Currency = "MXN",
+    long? ElevatorModelId = null);
