@@ -16,3 +16,7 @@ dist/
 appsettings.Development.json
 .env
 .env.*
+
+# Source price lists and vendor documents (large binaries, kept out of Git)
+*.pdf
+!web/**/*.pdf

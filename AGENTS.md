@@ -16,7 +16,7 @@ Desarrollar una sitio web que permita mostrar los productos y proyectos de eleva
   1. crear un sitio con la misma estructura que este "https://www.elevadoresaltius.com/" la pagina es mia asi que no infringes ninguna ley.
   2. crear una aplicacion con un catalogo de productos que pueda ser administrado remotamente sin hacer publicaciones. 
   3. crear un proceso de cotizaciones que permita dar seguimiento a las mismas, con los articulos publicados debe ser capaz de emitir la cotizacion correspondiente.
-  4. crear un carrito de compras que tepermita pagar tanto adelantos de una cotizacion como productos que incluyas del catalogo.  
+  4. ~~crear un carrito de compras que tepermita pagar tanto adelantos de una cotizacion como productos que incluyas del catalogo.~~ **Cancelado** (tarea 6): el alcance no incluye pagos ni carrito; la recepción pública solo crea borradores de cotización.
   
 - Deben ser 2 proyectos separados: uno para la página web y otro para la aplicación de control de las rentas.
 - Estructurar el proyecto con el patrón Domain-Driven Design (DDD).
@@ -25,7 +25,7 @@ Desarrollar una sitio web que permita mostrar los productos y proyectos de eleva
 ## 4. Stack y estructura
 - Lenguaje(s): C#
 - Framework(s): .NET 10 (`net10.0`), ASP.NET Core Web API (con controladores).
-- La base de datos es MySQL; el esquema inicial de catálogo/cotizaciones está en `Backend/Altius.Api/Infrastructure/Database/schema.sql` y ya fue aplicado a la BD activa `Altius` (7 tablas, sin datos iniciales).
+- La base de datos es MySQL; el esquema inicial de catálogo/cotizaciones está en `Backend/Altius.Api/Infrastructure/Database/schema.sql` y ya fue aplicado a la BD activa `Altius` (12 tablas, 14 relaciones FK). Los datos de la tarifa Symbio se cargan con `Backend/Altius.Api/Infrastructure/Database/seed/elevator_sym_seed.sql` (idempotente). Los cambios de personas/pisos están en `Backend/Altius.Api/Infrastructure/Database/migrations/20261114_elevator_quote_config.sql` (también aplicada).
 - las conexiones a la base de datos son mediante dapper.
 - Frontend: React 19 + Vite + TypeScript en la carpeta `web/`.
 - Gestor de paquetes: dotnet (backend), npm (frontend).
@@ -43,7 +43,7 @@ Desarrollar una sitio web que permita mostrar los productos y proyectos de eleva
 
 - **Frontend (dev):** `cd web && npm run dev` → `http://localhost:5173`.
 - **Build de producción:** `cd web && npm run build` (tsc + vite).
-- **Tests:** `cd web && npm test` (Vitest, 13 archivos / 67 tests).
+- **Tests:** `cd web && npm test` (Vitest, 14 archivos / 75 tests).
 - **Lint:** `cd web && npm run lint` (oxlint).
 - Backend API: `dotnet run --project Backend/Altius.Api` (solución `ElevadoresAltius.slnx`). Configura `ConnectionStrings__Altius`, `AdminApiKey` y `Cors__AllowedOrigins__0` por entorno.
 - **Ejecución conjunta:** consulta `README.md` en la raíz para levantar frontend y API en terminales separadas.
@@ -68,16 +68,25 @@ Desarrollar una sitio web que permita mostrar los productos y proyectos de eleva
 - siempre actualiza el readme.md con los pasos a seguir para ejecutar el proyecto
 
 ## 8. Tareas / backlog
-Lee el archivo spec.md para cada una de las funcionlidades que no esten completadas y actualiza spec.md y este archivo cuando se completen
+Lee el archivo spec.md para cada una de las funcionalidades que no estén completadas y actualiza spec.md y este archivo cuando se completen
 | # | Tarea | Prioridad | Estado | Notas |
 |---|-------|-----------|--------|-------|
 | 1 | hacer una copia exacta de la pagina  "https://www.elevadoresaltius.com/" en react + vite la estructura y navegacion deben ser identicas    | Alta          | Completada | Ver spec.md sección "Delivered (Task-01)": 5 páginas con rutas idénticas a los slugs originales, DDD (`domain/application/infrastructure/presentation`), 45 imágenes locales, Font Awesome, widget WhatsApp, 67 tests en verde, E2E chrome-devtools en 1920/768/375 px sin overflow ni errores de consola. |
 | 2 | en varias resoluciones el globo de whatsup queda por debajo de la linea de vision del usuario | Alta | Completada | Ver spec.md sección "Delivered (Task-02)": el popup abierto se salía del viewport en pantallas bajas/landscape (1024×600, 812×375, 744×390). Fix en `WhatsAppWidget.css` (max-height con `dvh`, lista con scroll, tooltip oculto con popup abierto). Popup `fullyVisible` en 10 resoluciones, 67 tests en verde. |
-| 3 | Crear el backend .NET 10 como proyecto separado (ASP.NET Core Web API + DDD + Dapper + MySQL, solución `ElevadoresAltius.slnx`) | Alta | En progreso | Solución, API por capas, conexión MySQL por configuración (desarrollo en `appsettings.Development.json`, ignorado por Git), CORS verificado con pruebas de integración y tests creados. Esquema aplicado a `Altius`: 7 tablas y 6 relaciones FK. Ver `spec.md`, sección "In Progress (Tasks 03-05)". |
-| 4 | Aplicación de control con catálogo de productos administrado remotamente (sin publicaciones) | Alta | En progreso | API de categorías y productos (lectura, alta, edición y archivo lógico), precios MXN, SKU y filtro por categoría. 6 productos de prueba en `Altius`, lote `20261105-86b16d`. Falta API de imágenes y aplicación administrativa; ver `spec.md`. |
-| 5 | Proceso de cotizaciones con seguimiento y emisión a partir de artículos del catálogo | Alta | En progreso | API para crear/consultar/versionar cotizaciones, transiciones e historial; líneas con snapshot y cálculo de impuestos. 6 cotizaciones de prueba en `Altius`, lote `20261105-86b16d`. Falta documento PDF, listado/búsqueda y pruebas de integración MySQL; ver `spec.md`. |
-| 6 | Carrito de compras para pagar adelantos de una cotización y productos del catálogo | Alta | Pendiente | Requiere tareas 4 y 5. Carrito persistente, tipos de pago (adelanto vs. producto), integración con cotizaciones, tests unitarios. |
-| 7 | Añadir al sitio público una página de solicitud de cotización con catálogo desde la API, selección de productos y cantidades, datos de contacto y envío de la solicitud. | Alta | Completada | `/cotizaciones/` y `POST /api/quotes/requests` crean borradores con precios obtenidos del catálogo; botón "Nueva cotización" reinicia el formulario tras el envío. El endpoint no usa `AdminApiKey` y limita 5 envíos/minuto por IP. 71 tests frontend, 23 backend; E2E en 1440/768/375 px sin overflow. Listado/búsqueda interna depende de la tarea 5. Ver `spec.md`, sección "Delivered (Task-07)". |
+| 3 | Crear el backend .NET 10 como proyecto separado (ASP.NET Core Web API + DDD + Dapper + MySQL, solución `ElevadoresAltius.slnx`) | Alta | En progreso | Solución, API por capas, conexión MySQL por configuración (desarrollo en `appsettings.Development.json`, ignorado por Git), CORS verificado con pruebas de integración y tests creados. Esquema aplicado a `Altius`: 12 tablas y 14 relaciones FK. Ver `spec.md`, sección "In Progress (Tasks 03-05)". |
+| 4 | Aplicación de control con catálogo de productos administrado remotamente (sin publicaciones) | Alta | En progreso | API de categorías y productos (lectura, alta, edición y archivo lógico), precios MXN, SKU y filtro por categoría. 6 productos de prueba en `Altius`, lote `20261105-86b16d`. Falta API de imágenes (tarea 9) y aplicación administrativa (tarea 10); ver `spec.md`. |
+| 5 | Proceso de cotizaciones con seguimiento y emisión a partir de artículos del catálogo | Alta | En progreso | API para crear/consultar/versionar cotizaciones, transiciones e historial; líneas con snapshot y cálculo de impuestos. 6 cotizaciones de prueba en `Altius`, lote `20261105-86b16d`. Falta documento PDF (tarea 12), listado/búsqueda (tarea 13) y pruebas de integración MySQL (tarea 15); ver `spec.md`. |
+| 6 | Carrito de compras para pagar adelantos de una cotización y productos del catálogo | Alta | Cancelada | Cancelada por decisión del usuario (2026-11-14). No se implementó y no hay código ni tablas que retirar. Ver `spec.md`, sección "Cancelled (Task-06)". |
+| 7 | Añadir al sitio público una página de solicitud de cotización con catálogo desde la API, selección de productos y cantidades, datos de contacto y envío de la solicitud. | Alta | Completada | `/cotizaciones/` y `POST /api/quotes/requests` crean borradores con precios obtenidos del catálogo; botón "Nueva cotización" reinicia el formulario tras el envío. Los productos configurables piden personas y pisos y no muestran precios ni medidas (ver tarea 11 y "Delivered (Task-11A)"). Tras un envío exitoso la selección y el contacto se limpian, así que la siguiente solicitud no reenvía los productos anteriores. El endpoint no usa `AdminApiKey` y limita 5 envíos/minuto por IP. 75 tests frontend, 34 backend; E2E en 1440/768/375 px sin overflow. El listado/búsqueda interna se trasladó a la tarea 13. Ver `spec.md`, sección "Delivered (Task-07)". |
+| 8 | Convertir los cuadros del PDF de tarifa Symbio (TR.220.27.04, 320-1600 kg) en tablas relacionadas usando kg + personas como llave | Alta | Completada | 5 tablas nuevas en `Altius` (`elevator_models`, `elevator_capacities`, `elevator_stop_prices`, `elevator_standard_dimensions`, `elevator_minimum_dimensions`): 1 modelo, 8 capacidades, 112 filas de paradas/metros, 8 + 8 dimensiones de foso/huida y `price_amount` vacío. Seed idempotente en `Infrastructure/Database/seed/elevator_sym_seed.sql`; 6 tests nuevos (`ElevatorSymbioSeedTests`), 29 backend en verde. Ver `spec.md`, sección "Delivered (Task-08)". |
+| 9 | API de imágenes de producto y almacenamiento de archivos | Alta | Pendiente | La tabla `product_images` existe con 0 filas; faltan endpoints y almacenamiento. Depende de la tarea 4. |
+| 10 | Aplicación administrativa con autenticación real | Alta | Pendiente | `AdminApiKey` es protección inicial, no autenticación ni roles. Depende de las tareas 4 y 5. |
+| 11 | API y UI de configuración Symbio (capacidad → paradas → medidas) | Alta | En progreso | La solicitud pública ya pide personas y pisos, expone `GET /api/catalog/elevator-models/{modelId}/options` y guarda en `quote_items` la referencia a capacidad/paradas con snapshot (ver `spec.md`, "Delivered (Task-11A)"). Faltan el endpoint interno con medidas completas, el panel administrativo y capturar `price_amount`. |
+| 12 | PDF de la cotización | Alta | Pendiente | Requiere la tarea 5. |
+| 13 | Listado, búsqueda y paginación de cotizaciones | Media | Pendiente | Trasladado desde las tareas 5 y 7. |
+| 14 | Suplementos de la tarifa Symbio (páginas 13-28 del PDF) | Media | Pendiente | Cabinas, bajotechos, suelos, espejos, pasamanos, puertas, componentes, maniobras, máquina, foso/huida reducida, doble embarque y exceso de recorrido. |
+| 15 | Pruebas de integración MySQL y CI | Media | Pendiente | Hoy solo la prueba de CORS es de integración; falta el pipeline de build y tests. |
+| 16 | Publicación y despliegue (hosting, HTTPS, BD de producción) | Media | Pendiente | Depende de las tareas 3 y 10. |
 
 
 

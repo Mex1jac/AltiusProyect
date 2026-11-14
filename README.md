@@ -29,6 +29,34 @@ Si prefieres configurarlo en `Backend/Altius.Api/appsettings.Development.json`, 
 
 El esquema está en [schema.sql](Backend/Altius.Api/Infrastructure/Database/schema.sql). Ya fue aplicado a la base de desarrollo `Altius`; en una base nueva debe revisarse y ejecutarse manualmente. La API no ejecuta DDL al arrancar. La base actual contiene datos de prueba marcados con `TEST`.
 
+### Esquema y datos de la tarifa Symbio
+
+El esquema tiene 12 tablas: las 7 de catálogo/cotizaciones y 5 de configuración de elevador
+(`elevator_models`, `elevator_capacities`, `elevator_stop_prices`,
+`elevator_standard_dimensions` y `elevator_minimum_dimensions`), con 14 relaciones FK. La
+capacidad (`load_kg` + `persons`) es la llave que relaciona las paradas/metros con las medidas
+de foso y huida.
+
+Los productos configurables se marcan con `products.elevator_model_id`: la solicitud pública
+pide **personas** y **pisos** y la cotización guarda la referencia a la capacidad y a la fila
+de paradas con un snapshot de las medidas. El cambio está en la migración idempotente
+`Backend/Altius.Api/Infrastructure/Database/migrations/20261114_elevator_quote_config.sql`,
+ya aplicada a `Altius` y reflejada en `schema.sql`.
+
+En una base nueva, aplica el esquema y luego los datos de la tarifa `TR.220.27.04`:
+
+```powershell
+mysql -h <host> -u <usuario> -p < Backend/Altius.Api/Infrastructure/Database/schema.sql
+mysql -h <host> -u <usuario> -p Altius < Backend/Altius.Api/Infrastructure/Database/seed/elevator_sym_seed.sql
+```
+
+El seed es idempotente: se puede volver a ejecutar sin duplicar filas. Inserta 1 modelo,
+8 capacidades (320 a 1600 kg), 112 filas de paradas/metros y 8 + 8 filas de medidas
+estándar y mínimas. `price_amount` queda vacío (NULL) a propósito.
+
+El PDF de origen (`TR.220.27.04 SYM 320-1600KG.pdf`) no se versiona: `.gitignore` excluye
+los PDF de la raíz y mantiene los del frontend. Los datos extraídos ya están en el seed.
+
 ## Ejecutar frontend y API
 
 Abre dos terminales en la raíz del repositorio.
@@ -53,7 +81,7 @@ npm run dev
 
 Vite muestra la URL local al iniciar; normalmente es `http://localhost:5173`. Si ese puerto está ocupado, usa la URL que indique la terminal.
 
-El contenido institucional del sitio sigue siendo estático. La página `/cotizaciones/` sí consume el catálogo público y envía solicitudes a la API; tras confirmar una solicitud, **Nueva cotización** reinicia el formulario. Configura CORS para el origen del frontend. La recepción pública crea borradores, está limitada a 5 envíos por minuto e IP y no requiere la clave administrativa. El listado y búsqueda interna de estos borradores siguen pendientes en la tarea 5.
+El contenido institucional del sitio sigue siendo estático. La página `/cotizaciones/` sí consume el catálogo público y envía solicitudes a la API; al confirmar, el formulario se limpia automáticamente (productos, personas/pisos y contacto) y solo queda la referencia, así que una nueva solicitud no reenvía los productos anteriores. Los productos configurables piden personas y pisos y **no muestran precios ni medidas**; esos datos quedan en la API y la base. Configura CORS para el origen del frontend. La recepción pública crea borradores, está limitada a 5 envíos por minuto e IP y no requiere la clave administrativa. El listado y búsqueda interna de estos borradores siguen pendientes en la tarea 13.
 
 ## Pruebas y verificaciones
 
@@ -76,8 +104,9 @@ npm run build
 ## Endpoints iniciales
 
 - `GET http://localhost:5077/api/catalog/categories`
-- `GET http://localhost:5077/api/catalog/products`
-- `POST http://localhost:5077/api/quotes/requests` recibe una solicitud pública con contacto, IDs de producto y cantidades; el servidor obtiene precios del catálogo y crea un borrador.
+- `GET http://localhost:5077/api/catalog/products` (incluye `elevatorModelId` para saber si el producto es configurable)
+- `GET http://localhost:5077/api/catalog/elevator-models/{modelId}/options` devuelve solo `persons`, `minFloors` y `maxFloors` (sin kg, medidas ni precios).
+- `POST http://localhost:5077/api/quotes/requests` recibe una solicitud pública con contacto, IDs de producto, cantidades y, para productos configurables, `persons` y `floors`; el servidor obtiene precios del catálogo y crea un borrador.
 - Las operaciones de escritura del catálogo y las rutas administrativas de cotización requieren el header `X-Admin-Api-Key` con el valor local de `AdminApiKey`.
 
 Más detalle de la API y su configuración está en [Backend/README.md](Backend/README.md).

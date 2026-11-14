@@ -6,11 +6,20 @@
 |---|-------|-----------|--------|-------|
 | 1 | Copia de https://www.elevadoresaltius.com/ en React + Vite con estructura y navegación idénticas | Alta | Completada | Ver sección "Delivered (Task-01)" |
 | 2 | El globo de WhatsApp queda fuera de la línea de visión en varias resoluciones | Alta | Completada | Ver sección "Delivered (Task-02)" |
-| 3 | Backend .NET 10 con ASP.NET Core, DDD, Dapper y MySQL | Alta | En progreso | Solución/API y capas iniciales listas; esquema aplicado a Altius (7 tablas, 6 relaciones FK). |
+| 3 | Backend .NET 10 con ASP.NET Core, DDD, Dapper y MySQL | Alta | En progreso | Solución/API y capas iniciales listas; esquema aplicado a Altius (12 tablas, 14 relaciones FK). |
 | 4 | Catálogo de productos administrable remotamente | Alta | En progreso | API de categorías/productos implementada parcialmente; faltan imágenes y aplicación administrativa. |
 | 5 | Cotizaciones con seguimiento a partir del catálogo | Alta | En progreso | Creación, versiones, estados, historial y snapshots implementados; faltan PDF, búsqueda y pruebas MySQL. |
-| 6 | Carrito y pagos para productos y anticipos | Alta | Pendiente | Depende del catálogo y cotizaciones. |
-| 7 | Página pública para solicitar cotizaciones a partir del catálogo | Alta | En progreso | Página `/cotizaciones/` y captura de borradores; el listado/búsqueda administrativa depende de la tarea 5. Ver "Delivered (Task-07)". |
+| 6 | Carrito y pagos para productos y anticipos | Alta | Cancelada | Cancelada por decisión del usuario (2026-11-14). Nunca se implementó y no hay código que retirar; la recepción pública no incluye pagos. Ver "Cancelled (Task-06)". |
+| 7 | Página pública para solicitar cotizaciones a partir del catálogo | Alta | Completada | Página `/cotizaciones/` y captura de borradores; el listado/búsqueda administrativa se trasladó a la tarea 13. Ver "Delivered (Task-07)". |
+| 8 | Convertir los cuadros del PDF de tarifa Symbio (320-1600 kg) en tablas relacionadas | Alta | Completada | 5 tablas nuevas en `Altius` con la capacidad (kg + personas) como llave: 8 capacidades, 112 filas de paradas/metros, 8 + 8 dimensiones de foso/huida y precio vacío. Ver "Delivered (Task-08)". |
+| 9 | API de imágenes de producto y almacenamiento de archivos | Alta | Pendiente | La tabla `product_images` existe con 0 filas; faltan endpoints y almacenamiento. Depende de la tarea 4. |
+| 10 | Aplicación administrativa con autenticación real | Alta | Pendiente | `AdminApiKey` es protección inicial, no autenticación ni roles. Depende de las tareas 4 y 5. |
+| 11 | API y UI de configuración Symbio (capacidad → paradas → medidas) | Alta | En progreso | La solicitud pública ya pide personas y pisos y guarda la referencia con snapshot (ver "Delivered (Task-11A)"). Faltan el endpoint interno con medidas completas, el panel administrativo y capturar `price_amount`. |
+| 12 | PDF de la cotización | Alta | Pendiente | Requiere la tarea 5. |
+| 13 | Listado, búsqueda y paginación de cotizaciones | Media | Pendiente | Trasladado desde las tareas 5 y 7. |
+| 14 | Suplementos de la tarifa Symbio (páginas 13-28 del PDF) | Media | Pendiente | Cabinas, bajotechos, suelos, espejos, pasamanos, puertas, componentes, maniobras, máquina, foso/huida reducida, doble embarque y exceso de recorrido. |
+| 15 | Pruebas de integración MySQL y CI | Media | Pendiente | Hoy solo la prueba de CORS es de integración; falta el pipeline de build y tests. |
+| 16 | Publicación y despliegue (hosting, HTTPS, BD de producción) | Media | Pendiente | Depende de las tareas 3 y 10. |
 
 ---
 
@@ -24,7 +33,7 @@
 - CORS lee `Cors:AllowedOrigins` (raíz de la configuración, no dentro de `Logging`) y aplica la política `Frontend` con `AllowAnyHeader`/`AllowAnyMethod`; no se permiten orígenes por defecto. En desarrollo se habilitan `http://localhost:5173` y `http://127.0.0.1:5173` desde `appsettings.Development.json` (ignorado por Git).
 - `UseHttpsRedirection` solo se habilita fuera de Development para que el preflight del frontend en HTTP no reciba redirecciones.
 - Operaciones administrativas protegidas con `AdminApiKey` y el header `X-Admin-Api-Key`. Debe configurarse por entorno; esto es protección inicial, no reemplaza autenticación/roles para producción.
-- El DDL está en `Backend/Altius.Api/Infrastructure/Database/schema.sql` y se aplicó a la BD `Altius`: 7 tablas y 6 relaciones FK verificadas. No se insertaron datos iniciales.
+- El DDL está en `Backend/Altius.Api/Infrastructure/Database/schema.sql` y se aplicó a la BD `Altius`: 12 tablas y 14 relaciones FK verificadas. Los datos iniciales de categorías, productos y cotizaciones son de prueba (lote `20261105-86b16d`); la tarifa Symbio se carga con el seed idempotente `Infrastructure/Database/seed/elevator_sym_seed.sql`.
 
 ### Catálogo implementado
 
@@ -40,11 +49,11 @@
 - Las líneas de catálogo toman nombre, SKU y precio vigentes del servidor; los conceptos manuales requieren precio propio. Cada línea conserva su snapshot y el desglose de impuesto. Los totales se calculan y persisten transaccionalmente.
 - Rutas: `POST /api/quotes`, `GET /api/quotes/{id}?version=...`, `POST /api/quotes/{id}/versions` y `PATCH /api/quotes/{id}/versions/{version}/status`.
 - Las operaciones administrativas de cotización requieren `AdminApiKey`. La entrada pública `POST /api/quotes/requests` es una excepción limitada por IP; la clave nunca se envía al navegador. El formato del número de cotización (`COT-{año}-{16 caracteres hex}`) es provisional.
-- Faltan PDF, búsqueda/listado paginado, datos de cliente reutilizables, pruebas de integración MySQL y el frontend administrativo.
+- Faltan PDF (tarea 12), búsqueda/listado paginado (tarea 13), datos de cliente reutilizables, pruebas de integración MySQL (tarea 15) y el frontend administrativo (tarea 10).
 
 ### Validación actual
 
-- `dotnet test ElevadoresAltius.slnx --no-restore`: 23 pruebas aprobadas (21 unitarias + 2 de integración de CORS).
+- `dotnet test ElevadoresAltius.slnx --no-restore`: 34 pruebas aprobadas (32 unitarias + 2 de integración de CORS).
 - El build de la solución se ejecuta como parte de `dotnet test` y termina correctamente.
 - CORS verificado con `WebApplicationFactory`: preflight desde `http://localhost:5173` devuelve `Access-Control-Allow-Origin`, `-Methods` y `-Headers`; un origen desconocido no recibe cabeceras CORS. La política se evalúa al primer uso para que la configuración por entorno esté completa.
 - En `Altius` se generaron datos de prueba con el lote `20261105-86b16d`: 6 categorías, 6 productos, 6 cotizaciones y 12 líneas.
@@ -53,6 +62,115 @@
 - La única prueba de integración automatizada cubre CORS; la persistencia MySQL se comprobó con consultas de lectura a MySQL.
 - Verificación HTTP en vivo (API en `http://localhost:5077`, origen `http://localhost:5173`): OPTIONS → 204 con `Access-Control-Allow-Origin: http://localhost:5173`; origen `https://evil.example` → 204 sin cabeceras CORS.
 - Verificación E2E con Chrome DevTools en `/cotizaciones/`: 1440×900, 768×1024 y 375×812 (emulado), sin overflow horizontal ni errores de consola; el GET real del catálogo devolvió 200 con `access-control-allow-origin` y los 6 productos de prueba se renderizaron.
+
+## Cancelled (Task-06 — carrito y pagos)
+
+Cancelada por decisión del usuario el **2026-11-14**. El alcance original era un carrito
+para pagar anticipos de una cotización y productos del catálogo.
+
+- No se implementó ninguna parte (backend, frontend ni tablas), así que no hay código ni
+  migraciones que retirar.
+- La recepción pública de solicitudes sigue sin pagos: crea borradores de cotización y no
+  procesa cobros.
+- Si se retoma, requiere las tareas 4 y 5 terminadas, más una pasarela de pago y
+  autenticación real (tarea 10).
+
+## Delivered (Task-08 — tablas de configuración Symbio)
+
+Las páginas 3-10 del PDF `TR.220.27.04 SYM 320-1600KG.pdf` (tarifa Symbio, 320-1600 kg)
+se convirtieron en 5 tablas relacionadas y ya están aplicadas en la BD `Altius`.
+La capacidad (`load_kg` + `persons`, tomada del título de cada cuadro) es la llave que
+agrupa las filas de paradas/metros y las dos tablas de Foso/Huida.
+
+| Tabla | Filas | Contenido |
+|-------|-------|-----------|
+| `elevator_models` | 1 | `SYM` / `Symbio` / tarifa `TR.220.27.04`; `product_id` opcional |
+| `elevator_capacities` | 8 | 320/4, 450/6, 630/8, 800/10, 1000/13, 1125/15, 1250/16 y 1600/21 personas, con `speed_mps` 1.00 y `source_title` |
+| `elevator_stop_prices` | 112 | 14 filas por capacidad: paradas 2-15 y recorrido 3-42 m (`mts = 3 × (paradas − 1)`); `price_amount` vacío y `currency` MXN |
+| `elevator_standard_dimensions` | 8 | Foso Estándar 1200 mm y Huida Estándar 3700 mm (1:1 con la capacidad) |
+| `elevator_minimum_dimensions` | 8 | Foso mínimo 300 mm (320-800 kg) o 750 mm (1000-1600 kg); huida mínima 2300 mm, 2600 mm o `CONSULTAR` (1600 kg: `overhead_mm` NULL + `overhead_note`) |
+
+- DDL en `Backend/Altius.Api/Infrastructure/Database/schema.sql`; datos en
+  `Backend/Altius.Api/Infrastructure/Database/seed/elevator_sym_seed.sql`.
+- El seed es idempotente (`ON DUPLICATE KEY UPDATE`) y se puede re-ejecutar sin duplicar filas.
+- `price_amount` se dejó NULL a propósito: los precios del PDF no se importaron.
+- Validaciones en `Backend/Altius.Tests/Database/ElevatorSymbioSeedTests.cs`: 8 capacidades,
+  14 filas por capacidad, regla `mts = 3 × (paradas − 1)`, dimensiones 1:1 y precio vacío.
+- Verificado en MySQL 8.0.46 (`Altius`): 1 modelo, 8 capacidades, 112 filas de paradas,
+  8 + 8 dimensiones, 0 huérfanos, 0 filas con precio y 0 filas que violen la regla de distancia;
+  la segunda ejecución del seed mantuvo los mismos conteos.
+- Nota de origen: los suplementos del PDF usan `1.200 kg / 20 personas` mientras que los
+  cuadros de precio usan `1250 kg / 16 personas`; se respetó el cuadro de precio.
+- **No incluye** los suplementos de las páginas 13-28 (cabinas, bajotechos, suelos, puertas,
+  maniobras, foso/huida reducida y exceso de recorrido).
+
+## Delivered (Task-11A — personas y pisos en la solicitud pública)
+
+Los productos configurables ya piden **personas** y **pisos** en `/cotizaciones/` y la
+cotización guarda la referencia a la capacidad y a la fila de paradas de la tarifa Symbio.
+Avance parcial de la tarea 11: falta el panel administrativo, el endpoint interno con las
+medidas completas y capturar `price_amount`.
+
+### Marcador de producto configurable
+
+- `products.elevator_model_id` (FK opcional a `elevator_models`, `ON DELETE SET NULL`).
+  Cuando es NULL el producto se comporta como un artículo normal.
+- Los productos `Elevador residencial TEST` y `Elevador comercial TEST` apuntan al modelo
+  `SYM`. Se administra desde `POST`/`PUT /api/catalog/products`.
+- Migración idempotente con bloques `ALTER` protegidos en
+  `Backend/Altius.Api/Infrastructure/Database/migrations/20261114_elevator_quote_config.sql`
+  (aplicada a `Altius`); el DDL también está reflejado en `schema.sql`.
+
+### Lógica de selección
+
+- El cliente ve solo dos selects: **Personas** (valores de `elevator_capacities`) y
+  **Pisos** (rango 2-15 de `elevator_stop_prices`). No se muestran kg, metros, foso, huida ni
+  precios.
+- `GET /api/catalog/elevator-models/{modelId}/options` (público) devuelve únicamente
+  `persons[]`, `minFloors` y `maxFloors`.
+- **1 piso = 1 parada.** La combinación `persons` + `floors` resuelve una capacidad y una fila
+  de paradas; si no existe, la API responde 400 con
+  `The selected persons and floors combination is not available for this product.`
+- Si falta personas o pisos en un producto configurable:
+  `Persons and floors are required for this product.`
+- Precio de la línea: `elevator_stop_prices.price_amount ?? products.unit_price`. Con
+  `price_amount` vacío hoy se usa el precio del catálogo.
+- Las medidas completas (kg, paradas, metros, foso mínimo y huida mínima) se resuelven en el
+  servidor y quedan disponibles para administración/PDF; nunca se envían a la vista pública.
+
+### Persistencia en `quote_items`
+
+| Columna | Contenido |
+|---------|-----------|
+| `elevator_capacity_id` | FK a `elevator_capacities` (`ON DELETE SET NULL`) |
+| `elevator_stop_price_id` | FK a `elevator_stop_prices` (`ON DELETE SET NULL`) |
+| `elevator_persons` | Personas seleccionadas |
+| `elevator_load_kg` | Carga de la capacidad |
+| `elevator_stops` | Paradas (= pisos) |
+| `elevator_travel_meters` | Recorrido de la fila de paradas |
+| `elevator_pit_mm` | Foso mínimo (o estándar si falta el mínimo) |
+| `elevator_overhead_mm` | Huida mínima (NULL para 1600 kg) |
+
+Se guarda el identificador **y** el snapshot completo, así una cotización emitida no cambia
+si luego se edita la tarifa.
+
+### Frontend y pruebas
+
+- `QuoteRequestPage.tsx` quitó precios de la vista (siguen en la API y la BD), pide personas y
+  pisos por producto configurable, resume `N × Producto — 8 personas, 6 pisos` y valida antes
+  de enviar. Al confirmar un envío exitoso se limpian productos, selecciones y datos de
+  contacto, así que una segunda solicitud no reenvía los artículos anteriores (corregido tras
+  reporte del usuario; lo cubre una prueba de regresión). **Nueva cotización** limpia también
+  la referencia mostrada.
+- Backend: 34 pruebas (`QuoteServiceTests` incluye personas/pisos requeridos, combinación
+  inválida, snapshot, precio de tarifa y producto normal).
+- Frontend: 75 pruebas (8 de `QuoteRequestPage`, incluidas las aserciones de que no se
+  muestran precios ni medidas y la de que un segundo envío solo incluye el producto nuevo).
+- Verificación HTTP real: `POST /api/quotes/requests` con `persons: 8, floors: 6` guardó
+  capacity 3 (630 kg / 8 personas), stop_price 33 (6 paradas / 15 m), foso 300 mm, huida
+  2300 mm y precio 185000. E2E en Chrome DevTools a 1440, 768 y 375 px sin overflow, sin
+  errores de consola y sin precios ni medidas visibles.
+- Los datos de prueba generados durante la verificación se eliminaron.
 
 ## Delivered (Task-01 — copia del sitio original)
 
@@ -229,8 +347,8 @@ por el borde superior en pantallas bajas o landscape:
 - `POST /api/quotes/requests` acepta únicamente contacto, IDs de producto y cantidades. El backend valida contacto y líneas, vuelve a comprobar que cada producto esté activo y usa el precio/nombre vigentes del catálogo para guardar una cotización `draft`. La respuesta confirma el número, sin enviar una cotización formal al cliente.
 - El endpoint público no requiere ni expone `AdminApiKey`; está limitado a 5 envíos por minuto y dirección IP. Las demás operaciones de cotización mantienen la protección administrativa.
 - El frontend usa `VITE_API_BASE_URL` y, si no se define, `http://localhost:5077`.
-- El listado/búsqueda interna de borradores sigue dentro de la tarea 5; la recepción pública no incluye panel administrativo, PDF ni pagos.
+- El listado/búsqueda interna de borradores se trasladó a la tarea 13; la recepción pública no incluye panel administrativo, PDF ni pagos (tarea 6 cancelada).
 - Pruebas agregadas: snapshot de catálogo y validación de datos en `QuoteServiceTests`; navegación, carga, selección/cantidad y envío sin precios del cliente en `QuoteRequestPage.test.tsx`.
-- Suite posterior al cambio: 14 archivos / 71 pruebas frontend y 23 pruebas backend.
+- Suite posterior al cambio: 14 archivos / 71 pruebas frontend y 23 pruebas backend (29 tras la tarea 8).
 - Verificación E2E con Chrome DevTools: 1440×1000, 768×1024 y 375×812; sin overflow horizontal, hero/logo cargados y consola sin errores. El catálogo cargó los 6 productos reales de desarrollo; seleccionar y editar cantidad actualizó el resumen.
 - Prueba HTTP sin insertar datos: cinco solicitudes inválidas devolvieron 400 y el sexto envío devolvió 429. El GET real permitió detectar y corregir el mapeo Dapper de `IsActive` en el catálogo.
