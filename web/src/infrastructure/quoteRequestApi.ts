@@ -8,13 +8,27 @@ export interface CatalogProduct {
   unitPrice: number;
   currency: string;
   isActive: boolean;
+  elevatorModelId: number | null;
+}
+
+export interface ElevatorOptions {
+  persons: number[];
+  minFloors: number;
+  maxFloors: number;
+}
+
+export interface PublicQuoteLine {
+  productId: number;
+  quantity: number;
+  persons?: number;
+  floors?: number;
 }
 
 export interface PublicQuoteRequest {
   customerName: string;
   email: string | null;
   phone: string | null;
-  lines: Array<{ productId: number; quantity: number }>;
+  lines: PublicQuoteLine[];
 }
 
 export interface PublicQuoteRequestAccepted {
@@ -34,6 +48,15 @@ export async function getCatalogProducts(signal?: AbortSignal): Promise<CatalogP
   const response = await fetch(`${apiBaseUrl}/api/catalog/products`, { signal });
   await throwForResponse(response);
   return response.json() as Promise<CatalogProduct[]>;
+}
+
+export async function getElevatorOptions(
+  modelId: number,
+  signal?: AbortSignal,
+): Promise<ElevatorOptions> {
+  const response = await fetch(`${apiBaseUrl}/api/catalog/elevator-models/${modelId}/options`, { signal });
+  await throwForResponse(response);
+  return response.json() as Promise<ElevatorOptions>;
 }
 
 export async function submitPublicQuoteRequest(

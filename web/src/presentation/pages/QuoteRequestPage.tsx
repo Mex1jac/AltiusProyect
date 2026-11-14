@@ -2,21 +2,33 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useSite } from '../siteContext';
 import {
   getCatalogProducts,
+  getElevatorOptions,
   submitPublicQuoteRequest,
   type CatalogProduct,
+  type ElevatorOptions,
 } from '../../infrastructure/quoteRequestApi';
 import './QuoteRequestPage.css';
 
-const currencyFormatter = new Intl.NumberFormat('es-MX', {
-  style: 'currency',
-  currency: 'MXN',
-  maximumFractionDigits: 2,
-});
+type ElevatorSelection = { persons: string; floors: string };
+
+function isConfigurable(product: CatalogProduct): boolean {
+  return product.elevatorModelId != null;
+}
+
+function floorNumbers(options: ElevatorOptions): number[] {
+  return Array.from(
+    { length: options.maxFloors - options.minFloors + 1 },
+    (_, index) => options.minFloors + index,
+  );
+}
 
 export function QuoteRequestPage() {
   const heroImage = useSite().contact().hero.image;
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [selectedProducts, setSelectedProducts] = useState<Record<number, string>>({});
+  const [elevatorOptions, setElevatorOptions] = useState<Record<number, ElevatorOptions>>({});
+  const [elevatorSelections, setElevatorSelections] = useState<Record<number, ElevatorSelection>>({});
+  const [elevatorOptionsError, setElevatorOptionsError] = useState('');
   const [search, setSearch] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [email, setEmail] = useState('');
@@ -53,6 +65,18 @@ export function QuoteRequestPage() {
     setRetryCount((count) => count + 1);
   }
 
+  async function loadElevatorOptions(modelId: number) {
+    try {
+      const options = await getElevatorOptions(modelId);
+      setElevatorOptions((current) => ({ ...current, [modelId]: options }));
+      setElevatorOptionsError('');
+    } catch (error) {
+      setElevatorOptionsError(
+        error instanceof Error ? error.message : 'No fue posible cargar la configuración del elevador.',
+      );
+    }
+  }
+
   const filteredProducts = products.filter((product) =>
     `${product.name} ${product.sku} ${product.description ?? ''}`
       .toLocaleLowerCase('es-MX')
@@ -60,14 +84,28 @@ export function QuoteRequestPage() {
   );
   const selectedItems = products.filter((product) => product.id in selectedProducts);
 
-  function addProduct(productId: number) {
-    setSelectedProducts((current) => ({ ...current, [productId]: current[productId] ?? '1' }));
+  function addProduct(product: CatalogProduct) {
+    setSelectedProducts((current) => ({ ...current, [product.id]: current[product.id] ?? '1' }));
+    if (isConfigurable(product)) {
+      setElevatorSelections((current) => ({
+        ...current,
+        [product.id]: current[product.id] ?? { persons: '', floors: '' },
+      }));
+      if (!elevatorOptions[product.elevatorModelId as number]) {
+        void loadElevatorOptions(product.elevatorModelId as number);
+      }
+    }
     setFormError('');
     setQuoteNumber('');
   }
 
   function removeProduct(productId: number) {
     setSelectedProducts((current) => {
+      const next = { ...current };
+      delete next[productId];
+      return next;
+    });
+    setElevatorSelections((current) => {
       const next = { ...current };
       delete next[productId];
       return next;
@@ -80,12 +118,33 @@ export function QuoteRequestPage() {
     setQuoteNumber('');
   }
 
-  function startNewQuote() {
+  function updateElevatorSelection(productId: number, field: keyof ElevatorSelection, value: string) {
+    setElevatorSelections((current) => ({
+      ...current,
+      [productId]: { ...(current[productId] ?? { persons: '', floors: '' }), [field]: value },
+    }));
+    setQuoteNumber('');
+  }
+
+  function elevatorSummary(product: CatalogProduct): string {
+    const selection = elevatorSelections[product.id];
+    if (!isConfigurable(product) || !selection?.persons || !selection?.floors) {
+      return '';
+    }
+    return ` — ${selection.persons} personas, ${selection.floors} pisos`;
+  }
+
+  function resetQuoteForm() {
     setSelectedProducts({});
+    setElevatorSelections({});
+    setFormError('');
     setCustomerName('');
     setEmail('');
     setPhone('');
-    setFormError('');
+  }
+
+  function startNewQuote() {
+    resetQuoteForm();
     setQuoteNumber('');
   }
 
@@ -103,6 +162,15 @@ export function QuoteRequestPage() {
       return;
     }
 
+    if (selectedItems.some((product) => {
+      if (!isConfigurable(product)) return false;
+      const selection = elevatorSelections[product.id];
+      return !selection?.persons || !selection?.floors;
+    })) {
+      setFormError('Selecciona el número de personas y de pisos para cada elevador.');
+      return;
+    }
+
     if (!email.trim() && !phone.trim()) {
       setFormError('Indica un correo o teléfono para que podamos contactarte.');
       return;
@@ -114,11 +182,22 @@ export function QuoteRequestPage() {
         customerName: customerName.trim(),
         email: email.trim() || null,
         phone: phone.trim() || null,
-        lines: selectedItems.map((product) => ({
-          productId: product.id,
-          quantity: Number(selectedProducts[product.id]),
-        })),
+        lines: selectedItems.map((product) => {
+          const quantity = Number(selectedProducts[product.id]);
+          if (!isConfigurable(product)) {
+            return { productId: product.id, quantity };
+          }
+
+          const selection = elevatorSelections[product.id];
+          return {
+            productId: product.id,
+            quantity,
+            persons: Number(selection?.persons ?? 0),
+            floors: Number(selection?.floors ?? 0),
+          };
+        }),
       });
+      resetQuoteForm();
       setQuoteNumber(result.quoteNumber);
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'No fue posible enviar la solicitud.');
@@ -144,7 +223,7 @@ export function QuoteRequestPage() {
           <header className="quote-request-heading">
             <p className="eyebrow">Cotizaciones</p>
             <h2>Arma tu solicitud</h2>
-            <p>Los precios son de referencia. El equipo Altius confirmará el alcance y la cotización final.</p>
+            <p>Elige tus productos y completa los datos; el equipo Altius confirmará el alcance y la cotización final.</p>
           </header>
 
           <div className="quote-request-layout">
@@ -190,6 +269,10 @@ export function QuoteRequestPage() {
                 {filteredProducts.map((product) => {
                   const quantity = selectedProducts[product.id];
                   const isSelected = product.id in selectedProducts;
+                  const options = isConfigurable(product)
+                    ? elevatorOptions[product.elevatorModelId as number]
+                    : undefined;
+                  const selection = elevatorSelections[product.id];
                   return (
                     <article className="quote-product" key={product.id}>
                       <div className="quote-product-mark" aria-hidden="true">
@@ -199,9 +282,44 @@ export function QuoteRequestPage() {
                         <p className="quote-product-sku">{product.sku}</p>
                         <h4>{product.name}</h4>
                         {product.description && <p>{product.description}</p>}
-                        <span className="quote-product-price">
-                          {currencyFormatter.format(product.unitPrice)} <small>/ {product.unit}</small>
-                        </span>
+                        {isSelected && isConfigurable(product) && (
+                          <div className="quote-elevator-config">
+                            {options ? (
+                              <>
+                                <label className="quote-elevator-field">
+                                  <span>Personas</span>
+                                  <select
+                                    aria-label={`Personas de ${product.name}`}
+                                    value={selection?.persons ?? ''}
+                                    onChange={(event) => updateElevatorSelection(product.id, 'persons', event.target.value)}
+                                  >
+                                    <option value="">Selecciona</option>
+                                    {options.persons.map((persons) => (
+                                      <option key={persons} value={persons}>{persons} personas</option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <label className="quote-elevator-field">
+                                  <span>Pisos</span>
+                                  <select
+                                    aria-label={`Pisos de ${product.name}`}
+                                    value={selection?.floors ?? ''}
+                                    onChange={(event) => updateElevatorSelection(product.id, 'floors', event.target.value)}
+                                  >
+                                    <option value="">Selecciona</option>
+                                    {floorNumbers(options).map((floors) => (
+                                      <option key={floors} value={floors}>{floors} pisos</option>
+                                    ))}
+                                  </select>
+                                </label>
+                              </>
+                            ) : (
+                              <p className="quote-form-error" role="alert">
+                                {elevatorOptionsError || 'Cargando configuración...'}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <div className="quote-product-action">
                         {isSelected ? (
@@ -228,7 +346,7 @@ export function QuoteRequestPage() {
                             </button>
                           </>
                         ) : (
-                          <button className="btn btn-outline quote-add-button" type="button" onClick={() => addProduct(product.id)}>
+                          <button className="btn btn-outline quote-add-button" type="button" onClick={() => addProduct(product)}>
                             <i className="fas fa-plus" aria-hidden="true" />
                             Agregar
                           </button>
@@ -252,7 +370,10 @@ export function QuoteRequestPage() {
                 <ul className="quote-selected-list">
                   {selectedItems.map((product) => (
                     <li key={product.id}>
-                      <span>{selectedProducts[product.id] || '0'} × {product.name}</span>
+                      <span>
+                        {selectedProducts[product.id] || '0'} × {product.name}
+                        {elevatorSummary(product)}
+                      </span>
                       <button
                         type="button"
                         aria-label={`Quitar ${product.name} de la solicitud`}
