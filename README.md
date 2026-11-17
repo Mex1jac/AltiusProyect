@@ -81,7 +81,26 @@ npm run dev
 
 Vite muestra la URL local al iniciar; normalmente es `http://localhost:5173`. Si ese puerto está ocupado, usa la URL que indique la terminal.
 
-El contenido institucional del sitio sigue siendo estático. La página `/cotizaciones/` sí consume el catálogo público y envía solicitudes a la API; al confirmar, el formulario se limpia automáticamente (productos, personas/pisos y contacto) y solo queda la referencia, así que una nueva solicitud no reenvía los productos anteriores. Los productos configurables piden personas y pisos y **no muestran precios ni medidas**; esos datos quedan en la API y la base. Configura CORS para el origen del frontend. La recepción pública crea borradores, está limitada a 5 envíos por minuto e IP y no requiere la clave administrativa. El listado y búsqueda interna de estos borradores siguen pendientes en la tarea 13.
+El contenido institucional del sitio sigue siendo estático. La página `/cotizaciones/` sí consume el catálogo público y envía solicitudes a la API; al confirmar, el formulario se limpia automáticamente (productos, personas/pisos y contacto) y solo queda la referencia, así que una nueva solicitud no reenvía los productos anteriores. Los productos configurables piden personas y pisos y **no muestran precios ni medidas**; esos datos quedan en la API y la base. Configura CORS para el origen del frontend. La recepción pública crea borradores, está limitada a 5 envíos por minuto e IP y no requiere la clave administrativa.
+
+### Administración de cotizaciones
+
+Abre `http://localhost:5173/admin/cotizaciones/` (la raíz `/admin/` redirige ahí). Es un área
+interna con layout propio: **no** muestra el header, el footer ni el widget de WhatsApp del sitio.
+
+1. Captura la clave configurada en `AdminApiKey`. Se guarda solo en la pestaña
+   (`sessionStorage`) y se envía como `X-Admin-Api-Key`; si la API responde 401, la clave se
+   borra y se vuelve a pedir.
+2. Filtra por estatus o busca por folio, cliente o correo. El listado muestra solo la última
+   versión de cada cotización y pagina de 20 en 20.
+3. **Ver** abre el detalle con cliente, vigencia, partidas, totales, notas e historial.
+4. En cotizaciones **en borrador** puedes editar cantidad y precio unitario por partida; el
+   total se recalcula en el servidor al guardar. Fuera de borrador los importes son de solo lectura.
+5. **PDF** descarga la cotización para el cliente. No cambia el estatus y no incluye medidas
+   internas (kg, foso ni huida).
+
+El envío por correo no está incluido: la entrega al cliente es descargando el PDF. La clave
+compartida es protección temporal; usuarios y roles quedan pendientes en la tarea 10.
 
 ## Pruebas y verificaciones
 
@@ -101,12 +120,20 @@ npm run lint
 npm run build
 ```
 
+Estado actual: **43 pruebas backend** (41 unitarias + 2 de integración de CORS) y **82 pruebas
+frontend en 15 archivos**. El backend no necesita MySQL para las pruebas unitarias ni para CORS;
+sí lo necesita la API en ejecución para catálogo y cotizaciones.
+
 ## Endpoints iniciales
 
 - `GET http://localhost:5077/api/catalog/categories`
 - `GET http://localhost:5077/api/catalog/products` (incluye `elevatorModelId` para saber si el producto es configurable)
 - `GET http://localhost:5077/api/catalog/elevator-models/{modelId}/options` devuelve solo `persons`, `minFloors` y `maxFloors` (sin kg, medidas ni precios).
 - `POST http://localhost:5077/api/quotes/requests` recibe una solicitud pública con contacto, IDs de producto, cantidades y, para productos configurables, `persons` y `floors`; el servidor obtiene precios del catálogo y crea un borrador.
+- `GET http://localhost:5077/api/quotes?status=&search=&page=1&pageSize=20` lista la última versión de cada cotización (folio, cliente o correo). Requiere `X-Admin-Api-Key`.
+- `GET http://localhost:5077/api/quotes/{id}?version={n}` devuelve el detalle con partidas, totales e historial. Requiere `X-Admin-Api-Key`.
+- `PUT http://localhost:5077/api/quotes/{id}/versions/{version}/lines` actualiza cantidad y precio unitario de un borrador; el servidor recalcula totales. Requiere `X-Admin-Api-Key`.
+- `GET http://localhost:5077/api/quotes/{id}/versions/{version}/pdf` descarga el PDF del cliente sin cambiar el estatus. Requiere `X-Admin-Api-Key`.
 - Las operaciones de escritura del catálogo y las rutas administrativas de cotización requieren el header `X-Admin-Api-Key` con el valor local de `AdminApiKey`.
 
 Más detalle de la API y su configuración está en [Backend/README.md](Backend/README.md).

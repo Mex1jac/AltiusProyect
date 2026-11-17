@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { SiteContext } from './presentation/siteContext';
 import { SiteService } from './application/services/siteService';
 import { StaticContentRepository } from './infrastructure/staticContentRepository';
@@ -12,6 +12,7 @@ import { ProductsPage } from './presentation/pages/ProductsPage';
 import { ProjectsPage } from './presentation/pages/ProjectsPage';
 import { ContactPage } from './presentation/pages/ContactPage';
 import { QuoteRequestPage } from './presentation/pages/QuoteRequestPage';
+import { AdminQuotesPage } from './presentation/pages/AdminQuotesPage';
 
 // Composition root: static repository -> application service -> context.
 const siteService = new SiteService(new StaticContentRepository());
@@ -23,6 +24,8 @@ const pageTitles: Record<string, string> = {
   '/cotizaciones/': 'Cotizaciones - Elevadores Altius',
   '/proyectos-especiales-en-america-latina/': 'Proyectos - Elevadores Altius',
   '/contacto/': 'Contacto - Elevadores Altius',
+  '/admin/': 'Cotizaciones (administración) - Elevadores Altius',
+  '/admin/cotizaciones/': 'Cotizaciones (administración) - Elevadores Altius',
 };
 
 /** Scrolls to the top and updates the document title on every route change. */
@@ -38,10 +41,10 @@ function ScrollToTop() {
   return null;
 }
 
-export default function App() {
+/** Public marketing site: shared header, footer and WhatsApp widget. */
+function PublicSite() {
   return (
-    <SiteContext.Provider value={siteService}>
-      <ScrollToTop />
+    <>
       <Header />
       <main>
         <Routes>
@@ -59,6 +62,29 @@ export default function App() {
       </main>
       <Footer />
       <WhatsAppWidget />
+    </>
+  );
+}
+
+/** Internal administration area: no public header, footer or WhatsApp widget. */
+function AdminArea() {
+  return (
+    <Routes>
+      <Route index element={<Navigate to="cotizaciones/" replace />} />
+      <Route path="cotizaciones/" element={<AdminQuotesPage />} />
+      <Route path="*" element={<Navigate to="cotizaciones/" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <SiteContext.Provider value={siteService}>
+      <ScrollToTop />
+      <Routes>
+        <Route path="/admin/*" element={<AdminArea />} />
+        <Route path="*" element={<PublicSite />} />
+      </Routes>
     </SiteContext.Provider>
   );
 }

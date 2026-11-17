@@ -3,6 +3,7 @@ using Altius.Api.Application.ElevatorConfiguration;
 using Altius.Api.Application.Quotes;
 using Altius.Api.Controllers;
 using Altius.Api.Infrastructure.Data;
+using Altius.Api.Infrastructure.Pdf;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -13,6 +14,7 @@ builder.Services.AddScoped<MySqlConnectionFactory>();
 builder.Services.AddScoped<ICatalogRepository, MySqlCatalogRepository>();
 builder.Services.AddScoped<IQuoteRepository, MySqlQuoteRepository>();
 builder.Services.AddScoped<IElevatorConfigurationRepository, MySqlElevatorConfigurationRepository>();
+builder.Services.AddSingleton<IQuotePdfGenerator, QuotePdfGenerator>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<QuoteService>();
 builder.Services.AddScoped<ElevatorConfigurationService>();
@@ -35,7 +37,8 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
 	policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
 		.AllowAnyHeader()
-		.AllowAnyMethod()));
+		.AllowAnyMethod()
+		.WithExposedHeaders("Content-Disposition")));
 
 var app = builder.Build();
 

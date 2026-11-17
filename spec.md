@@ -8,15 +8,15 @@
 | 2 | El globo de WhatsApp queda fuera de la línea de visión en varias resoluciones | Alta | Completada | Ver sección "Delivered (Task-02)" |
 | 3 | Backend .NET 10 con ASP.NET Core, DDD, Dapper y MySQL | Alta | En progreso | Solución/API y capas iniciales listas; esquema aplicado a Altius (12 tablas, 14 relaciones FK). |
 | 4 | Catálogo de productos administrable remotamente | Alta | En progreso | API de categorías/productos implementada parcialmente; faltan imágenes y aplicación administrativa. |
-| 5 | Cotizaciones con seguimiento a partir del catálogo | Alta | En progreso | Creación, versiones, estados, historial y snapshots implementados; faltan PDF, búsqueda y pruebas MySQL. |
+| 5 | Cotizaciones con seguimiento a partir del catálogo | Alta | Completada | Creación, versiones, estados, historial, snapshots, edición de importes en borrador, listado paginado y PDF para el cliente. Ver "Delivered (Tasks 10/12/13)" y "Cotizaciones implementadas". |
 | 6 | Carrito y pagos para productos y anticipos | Alta | Cancelada | Cancelada por decisión del usuario (2026-11-14). Nunca se implementó y no hay código que retirar; la recepción pública no incluye pagos. Ver "Cancelled (Task-06)". |
 | 7 | Página pública para solicitar cotizaciones a partir del catálogo | Alta | Completada | Página `/cotizaciones/` y captura de borradores; el listado/búsqueda administrativa se trasladó a la tarea 13. Ver "Delivered (Task-07)". |
 | 8 | Convertir los cuadros del PDF de tarifa Symbio (320-1600 kg) en tablas relacionadas | Alta | Completada | 5 tablas nuevas en `Altius` con la capacidad (kg + personas) como llave: 8 capacidades, 112 filas de paradas/metros, 8 + 8 dimensiones de foso/huida y precio vacío. Ver "Delivered (Task-08)". |
 | 9 | API de imágenes de producto y almacenamiento de archivos | Alta | Pendiente | La tabla `product_images` existe con 0 filas; faltan endpoints y almacenamiento. Depende de la tarea 4. |
-| 10 | Aplicación administrativa con autenticación real | Alta | Pendiente | `AdminApiKey` es protección inicial, no autenticación ni roles. Depende de las tareas 4 y 5. |
+| 10 | Aplicación administrativa con autenticación real | Alta | En progreso | Ya existe el área interna `/admin/cotizaciones/` (listado, filtro, detalle, edición de importes y PDF) protegida con `AdminApiKey` temporal. Falta sustituirla por autenticación con usuarios/roles y extenderla al catálogo. Ver "Delivered (Tasks 10/12/13)". |
 | 11 | API y UI de configuración Symbio (capacidad → paradas → medidas) | Alta | En progreso | La solicitud pública ya pide personas y pisos y guarda la referencia con snapshot (ver "Delivered (Task-11A)"). Faltan el endpoint interno con medidas completas, el panel administrativo y capturar `price_amount`. |
-| 12 | PDF de la cotización | Alta | Pendiente | Requiere la tarea 5. |
-| 13 | Listado, búsqueda y paginación de cotizaciones | Media | Pendiente | Trasladado desde las tareas 5 y 7. |
+| 12 | PDF de la cotización | Alta | Completada | Generado en el backend con PDFsharp-MigraDoc 6.2.4 (MIT) en `Infrastructure/Pdf/QuotePdfGenerator.cs`; incluye partidas, personas/pisos, totales y notas, sin kg, foso ni huida. `GET /api/quotes/{id}/versions/{version}/pdf`. Ver "Delivered (Tasks 10/12/13)". |
+| 13 | Listado, búsqueda y paginación de cotizaciones | Media | Completada | `GET /api/quotes` con filtro por estatus, búsqueda por folio/cliente/correo y paginación (20 por defecto, máximo 100); muestra solo la última versión de cada cotización. Ver "Delivered (Tasks 10/12/13)". |
 | 14 | Suplementos de la tarifa Symbio (páginas 13-28 del PDF) | Media | Pendiente | Cabinas, bajotechos, suelos, espejos, pasamanos, puertas, componentes, maniobras, máquina, foso/huida reducida, doble embarque y exceso de recorrido. |
 | 15 | Pruebas de integración MySQL y CI | Media | Pendiente | Hoy solo la prueba de CORS es de integración; falta el pipeline de build y tests. |
 | 16 | Publicación y despliegue (hosting, HTTPS, BD de producción) | Media | Pendiente | Depende de las tareas 3 y 10. |
@@ -47,13 +47,13 @@
 - Crear y consultar cotizaciones versionadas; revisar una cotización enviada crea una nueva versión y conserva la anterior como `superseded`.
 - Estados `draft`, `sent`, `accepted`, `rejected`, `expired` y `superseded` con historial. Transiciones inválidas se rechazan.
 - Las líneas de catálogo toman nombre, SKU y precio vigentes del servidor; los conceptos manuales requieren precio propio. Cada línea conserva su snapshot y el desglose de impuesto. Los totales se calculan y persisten transaccionalmente.
-- Rutas: `POST /api/quotes`, `GET /api/quotes/{id}?version=...`, `POST /api/quotes/{id}/versions` y `PATCH /api/quotes/{id}/versions/{version}/status`.
+- Rutas: `POST /api/quotes`, `GET /api/quotes/{id}?version=...`, `GET /api/quotes` (listado paginado), `POST /api/quotes/{id}/versions`, `PUT /api/quotes/{id}/versions/{version}/lines` (importes en borrador) y `PATCH /api/quotes/{id}/versions/{version}/status`.
 - Las operaciones administrativas de cotización requieren `AdminApiKey`. La entrada pública `POST /api/quotes/requests` es una excepción limitada por IP; la clave nunca se envía al navegador. El formato del número de cotización (`COT-{año}-{16 caracteres hex}`) es provisional.
-- Faltan PDF (tarea 12), búsqueda/listado paginado (tarea 13), datos de cliente reutilizables, pruebas de integración MySQL (tarea 15) y el frontend administrativo (tarea 10).
+- El PDF para el cliente se genera en el backend (`GET /api/quotes/{id}/versions/{version}/pdf`) y no cambia el estado de la cotización. Faltan el catálogo administrativo (tarea 4), autenticación real con roles (tarea 10), datos de cliente reutilizables y pruebas de integración MySQL (tarea 15).
 
 ### Validación actual
 
-- `dotnet test ElevadoresAltius.slnx --no-restore`: 34 pruebas aprobadas (32 unitarias + 2 de integración de CORS).
+- `dotnet test ElevadoresAltius.slnx --no-restore`: 43 pruebas aprobadas (41 unitarias + 2 de integración de CORS), incluidas las del servicio de cotizaciones y las del generador de PDF.
 - El build de la solución se ejecuta como parte de `dotnet test` y termina correctamente.
 - CORS verificado con `WebApplicationFactory`: preflight desde `http://localhost:5173` devuelve `Access-Control-Allow-Origin`, `-Methods` y `-Headers`; un origen desconocido no recibe cabeceras CORS. La política se evalúa al primer uso para que la configuración por entorno esté completa.
 - En `Altius` se generaron datos de prueba con el lote `20261105-86b16d`: 6 categorías, 6 productos, 6 cotizaciones y 12 líneas.
@@ -172,7 +172,77 @@ si luego se edita la tarifa.
   errores de consola y sin precios ni medidas visibles.
 - Los datos de prueba generados durante la verificación se eliminaron.
 
-## Delivered (Task-01 — copia del sitio original)
+## Delivered (Tasks 10/12/13 — panel administrativo, PDF y listado)
+
+Panel interno en `/admin/cotizaciones/` para que el personal consulte cotizaciones, filtre por
+estatus, ajuste importes de un borrador y descargue el PDF que se entrega al cliente. La
+autenticación sigue siendo la clave temporal `AdminApiKey`; la tarea 10 continúa abierta por
+usuarios/roles y por el catálogo administrativo.
+
+### Listado y búsqueda (tarea 13)
+
+- `GET /api/quotes` devuelve solo la **última versión** de cada cotización con
+  `status`, `search`, `page` y `pageSize`. `search` busca en folio, nombre y correo del cliente.
+- `page` se normaliza a 1 como mínimo y `pageSize` a 20 si llega fuera de 1-100.
+- Respuesta `QuotePageView`: `items[]`, `page`, `pageSize`, `totalCount` y `totalPages`.
+- `QuoteSummaryView` incluye `itemCount`, totales, moneda, fechas y datos de contacto.
+- La consulta usa un CTE con `MAX(version_number)` por `quote_id` y ordena por fecha descendente.
+
+### Edición de importes (tarea 5)
+
+- `PUT /api/quotes/{id}/versions/{version}/lines` acepta `{ lines: [{ itemId, quantity, unitPrice }] }`.
+- Solo se permite en estatus `draft`; fuera de ese estado responde **409**.
+- Debe enviarse **cada** línea existente exactamente una vez; si falta o sobra alguna responde **400**.
+- El servidor recalcula subtotal, IVA (tarifa guardada por línea) y total con `QuoteCalculator`,
+  actualiza `quote_items` y `quote_versions` en una transacción y devuelve la cotización completa.
+- No cambia estatus, versiones ni snapshots de configuración de elevador.
+
+### PDF de la cotización (tarea 12)
+
+- `GET /api/quotes/{id}/versions/{version}/pdf` responde `application/pdf` con
+  `Content-Disposition: attachment; filename="{folio}-v{versión}.pdf"` y `Cache-Control: no-store`.
+- Generado en el servidor con **PDFsharp-MigraDoc 6.2.4** (licencia MIT) en
+  `Infrastructure/Pdf/QuotePdfGenerator.cs`. Se eligió 6.2.4 porque 6.5.0 pasó a AGPL o
+  licencia comercial de pago y lanza `PdfSharpLicenseException` sin cargar licencia.
+- Contenido: encabezado, folio/versión/fecha/vigencia, datos del cliente, partidas con
+  personas/pisos, subtotal, IVA, total, notas y pie de contacto.
+- **No incluye** kg, foso ni huida: son medidas internas. Tampoco cambia el estado de la cotización.
+- `Infrastructure/Pdf/AltiusFontResolver.cs` resuelve Arial/Courier en Windows y
+  Liberation/DejaVu en Linux, porque PDFsharp 6 ya no lee fuentes del sistema automáticamente.
+- CORS expone `Content-Disposition` para que el navegador conserve el nombre del archivo.
+
+### Interfaz administrativa (tarea 10, parcial)
+
+- Ruta `/admin/cotizaciones/` (con `/admin/` redirigiendo) y layout propio: **sin** header,
+  footer ni widget de WhatsApp del sitio público.
+- La clave se captura en pantalla, se guarda en `sessionStorage` y se envía como
+  `X-Admin-Api-Key`. Un **401** borra la clave y vuelve a pedirla.
+- Listado con filtro por estatus, búsqueda con retardo de 350 ms, paginación y acciones
+  **Ver** y **PDF** por fila.
+- Detalle con cliente, vigencia, partidas, totales, notas e historial. Solo los borradores
+  muestran campos editables (cantidad y precio unitario) y el botón **Guardar cambios**;
+  el total se previsualiza antes de guardar.
+- Descarga del PDF como blob con `Content-Disposition`, sin recargar la página.
+- Archivos: `web/src/infrastructure/adminQuoteApi.ts`,
+  `web/src/presentation/pages/AdminQuotesPage.tsx`,
+  `web/src/presentation/components/admin/AdminLayout.tsx` y `App.tsx` (rutas públicas/administrativas).
+
+### Pruebas y verificación
+
+- Backend: **43 pruebas** (41 unitarias + 2 de CORS). Incluyen listado/validaciones del
+  servicio, actualización de líneas y un generador de PDF que abre el documento resultante.
+- Frontend: **82 pruebas en 15 archivos**; 7 cubren el panel: clave, filtro, búsqueda, PDF,
+  edición por línea, detalle y rechazo 401.
+- `npm run lint` y `npm run build` sin errores.
+- E2E con Chrome DevTools sobre un stub local de la API: **1440×900, 1024×768, 768×1024 y
+  375×812**, sin overflow horizontal ni errores de consola. Se verificaron clave, listado,
+  filtro, detalle, edición con recálculo y descarga del PDF.
+- PDF real revisado visualmente: tabla de partidas y totales dentro del margen, sin kg/foso/huida.
+- **Limitación:** la BD de desarrollo (`192.168.1.93:3306`) no era accesible desde la máquina de
+  verificación, así que el E2E de UI se hizo con un stub de la API y el PDF con datos de prueba.
+  Las pruebas unitarias y de CORS no requieren MySQL.
+
+
 
 Réplica funcional de las **5 páginas del menú principal** del sitio original
 (WordPress + Elementor), construida desde cero en React 19 + Vite + TypeScript

@@ -36,7 +36,20 @@ dotnet run --project Backend/Altius.Api
 dotnet test ElevadoresAltius.slnx
 ```
 
-Las pruebas unitarias no escriben en MySQL. Las pruebas de integración de CORS usan `WebApplicationFactory` y no requieren base de datos.
+Las pruebas unitarias no escriben en MySQL. Las pruebas de integración de CORS usan `WebApplicationFactory` y no requieren base de datos. Estado actual: **43 pruebas** (41 unitarias + 2 de CORS).
+
+## PDF de la cotización
+
+`Infrastructure/Pdf/QuotePdfGenerator.cs` genera el documento para el cliente con
+**PDFsharp-MigraDoc 6.2.4 (licencia MIT)**: encabezado, folio/versión/fechas, datos del cliente,
+partidas con personas/pisos, subtotal, IVA, total, notas y pie de contacto. **No incluye kg,
+foso ni huida** porque son medidas internas.
+
+- `Infrastructure/Pdf/AltiusFontResolver.cs` resuelve Arial/Courier en Windows y
+  Liberation/DejaVu en Linux; PDFsharp 6 ya no lee fuentes del sistema por sí solo.
+- No actualizar a 6.5+ sin licencia: esa versión es AGPL o comercial y lanza
+  `PdfSharpLicenseException` si no se carga una licencia.
+- El endpoint responde como descarga (`Content-Disposition`) y no modifica el estatus.
 
 ## API inicial
 
@@ -46,6 +59,10 @@ Las pruebas unitarias no escriben en MySQL. Las pruebas de integración de CORS 
 - `GET /api/catalog/elevator-models/{modelId}/options` público: solo `persons`, `minFloors` y `maxFloors`, sin pesos, medidas ni precios.
 - `POST`, `PUT` y `PATCH .../active` para administrar productos; requieren `X-Admin-Api-Key`. `elevatorModelId` define si el producto pide personas y pisos.
 - `POST /api/quotes/requests` recibe solicitudes públicas y guarda borradores con productos activos y precios calculados desde el catálogo. Para productos configurables exige `persons` y `floors` (1 piso = 1 parada) y guarda la capacidad, la fila de paradas y el snapshot de medidas en `quote_items`; el precio es `elevator_stop_prices.price_amount` si existe, o el del catálogo. No requiere `X-Admin-Api-Key`; limita 5 envíos por minuto y dirección IP.
-- Las demás rutas `/api/quotes` permiten crear, consultar, versionar y cambiar estado; requieren `X-Admin-Api-Key`.
+- `GET /api/quotes?status=&search=&page=&pageSize=` lista solo la última versión de cada cotización con búsqueda por folio, cliente o correo. `pageSize` va de 1 a 100 (20 por defecto).
+- `GET /api/quotes/{id}?version={n}` devuelve el detalle con partidas, totales e historial.
+- `PUT /api/quotes/{id}/versions/{version}/lines` actualiza cantidad y precio unitario de **cada** línea de un borrador en una transacción; el servidor recalcula subtotal, IVA y total. Fuera de `draft` responde 409.
+- `GET /api/quotes/{id}/versions/{version}/pdf` descarga el PDF del cliente sin cambiar el estatus.
+- Las demás rutas `/api/quotes` permiten crear, consultar, versionar y cambiar estado; requieren `X-Admin-Api-Key`, igual que el listado, la edición de líneas y el PDF.
 
 La clave compartida es una protección temporal de la API inicial. Antes de exponer la administración a Internet debe sustituirse por autenticación y autorización con usuarios/roles; el límite público por IP debe ajustarse a la infraestructura de producción y a su configuración de proxies confiables.

@@ -52,6 +52,25 @@ public sealed class QuotesController(QuoteService service) : ControllerBase
         }
     }
 
+    [HttpGet]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
+    public async Task<IActionResult> List(
+        [FromQuery] string? status,
+        [FromQuery] string? search,
+        [FromQuery] int page,
+        [FromQuery] int pageSize,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await service.ListAsync(status, search, page, pageSize, cancellationToken));
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new ProblemDetails { Status = 400, Title = exception.Message });
+        }
+    }
+
     [HttpGet("{quoteId:long}")]
     [ServiceFilter(typeof(AdminApiKeyFilter))]
     public async Task<IActionResult> Get(
@@ -61,6 +80,50 @@ public sealed class QuotesController(QuoteService service) : ControllerBase
     {
         var quote = await service.GetAsync(quoteId, version, cancellationToken);
         return quote is null ? NotFound() : Ok(quote);
+    }
+
+    [HttpPut("{quoteId:long}/versions/{version:int}/lines")]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
+    public async Task<IActionResult> UpdateLines(
+        long quoteId,
+        int version,
+        UpdateQuoteLinesRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var quote = await service.UpdateDraftLinesAsync(quoteId, version, request, cancellationToken);
+            return quote is null ? NotFound() : Ok(quote);
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new ProblemDetails { Status = 400, Title = exception.Message });
+        }
+        catch (NotFoundException exception)
+        {
+            return NotFound(new ProblemDetails { Status = 404, Title = exception.Message });
+        }
+        catch (ConflictException exception)
+        {
+            return Conflict(new ProblemDetails { Status = 409, Title = exception.Message });
+        }
+    }
+
+    [HttpGet("{quoteId:long}/versions/{version:int}/pdf")]
+    [ServiceFilter(typeof(AdminApiKeyFilter))]
+    public async Task<IActionResult> GetPdf(
+        long quoteId,
+        int version,
+        CancellationToken cancellationToken)
+    {
+        var document = await service.GetPdfAsync(quoteId, version, cancellationToken);
+        if (document is null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "no-store";
+        return File(document.Content, "application/pdf", document.FileName);
     }
 
     [HttpPost("{quoteId:long}/versions")]

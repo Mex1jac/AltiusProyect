@@ -57,7 +57,36 @@ public sealed record QuoteItemView(
     short? ElevatorStops = null,
     short? ElevatorTravelMeters = null,
     int? ElevatorPitMm = null,
-    int? ElevatorOverheadMm = null);
+    int? ElevatorOverheadMm = null,
+    long? ItemId = null);
+
+public sealed record QuoteSummaryView(
+    long Id,
+    string Number,
+    int Version,
+    QuoteStatus Status,
+    string CustomerName,
+    string? CustomerEmail,
+    string? CustomerPhone,
+    decimal Total,
+    string Currency,
+    DateTime CreatedAt,
+    DateTime? SentAt,
+    int ItemCount);
+
+public sealed record QuotePageView(
+    IReadOnlyList<QuoteSummaryView> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    int TotalPages);
+
+public sealed record UpdateQuoteLineRequest(
+    long ItemId,
+    decimal Quantity,
+    decimal UnitPrice);
+
+public sealed record UpdateQuoteLinesRequest(IReadOnlyList<UpdateQuoteLineRequest> Lines);
 
 public sealed record QuoteHistoryView(
     string? FromStatus,

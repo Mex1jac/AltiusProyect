@@ -9,10 +9,81 @@ namespace Altius.Api.Application.Quotes;
 public sealed class QuoteService(
     IQuoteRepository quoteRepository,
     ICatalogRepository catalogRepository,
-    IElevatorConfigurationRepository elevatorRepository)
+    IElevatorConfigurationRepository elevatorRepository,
+    IQuotePdfGenerator pdfGenerator)
 {
     public Task<QuoteView?> GetAsync(long quoteId, int? version, CancellationToken cancellationToken) =>
         quoteRepository.GetAsync(quoteId, version, cancellationToken);
+
+    public async Task<QuotePageView> ListAsync(
+        string? status,
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        QuoteStatus? parsedStatus = null;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!Enum.TryParse<QuoteStatus>(status, ignoreCase: true, out var value) ||
+                !Enum.IsDefined(value))
+            {
+                throw new ArgumentException("The requested quote status is invalid.");
+            }
+
+            parsedStatus = value;
+        }
+
+        return await quoteRepository.ListAsync(
+            parsedStatus,
+            string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
+            page < 1 ? 1 : page,
+            pageSize is < 1 or > 100 ? 20 : pageSize,
+            cancellationToken);
+    }
+
+    public async Task<QuoteDocument?> GetPdfAsync(
+        long quoteId,
+        int version,
+        CancellationToken cancellationToken)
+    {
+        var quote = await quoteRepository.GetAsync(quoteId, version, cancellationToken);
+        if (quote is null)
+        {
+            return null;
+        }
+
+        return new QuoteDocument(
+            pdfGenerator.Generate(quote),
+            $"{quote.Number}-v{quote.Version}.pdf");
+    }
+
+    public async Task<QuoteView?> UpdateDraftLinesAsync(
+        long quoteId,
+        int version,
+        UpdateQuoteLinesRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.Lines is null || request.Lines.Count == 0)
+        {
+            throw new ArgumentException("At least one quote line is required.");
+        }
+
+        if (request.Lines.Select(line => line.ItemId).Distinct().Count() != request.Lines.Count)
+        {
+            throw new ArgumentException("Quote lines cannot be repeated.");
+        }
+
+        foreach (var line in request.Lines)
+        {
+            if (line.ItemId <= 0 || line.Quantity <= 0 || line.UnitPrice < 0)
+            {
+                throw new ArgumentException("Every quote line requires a positive quantity and a non-negative price.");
+            }
+        }
+
+        return await quoteRepository.UpdateDraftLinesAsync(quoteId, version, request.Lines, cancellationToken);
+    }
 
     public async Task<QuoteView> CreateAsync(CreateQuoteRequest request, CancellationToken cancellationToken)
     {

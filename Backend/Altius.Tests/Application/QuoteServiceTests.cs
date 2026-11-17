@@ -23,7 +23,7 @@ public sealed class QuoteServiceTests
     {
         var quotes = new CapturingQuoteRepository();
         var catalog = new FakeCatalogRepository(new Product(7, 2, "EL-007", "Passenger elevator", null, "unit", 250m, "MXN", true));
-        var service = new QuoteService(quotes, catalog, new FakeElevatorRepository());
+        var service = new QuoteService(quotes, catalog, new FakeElevatorRepository(), new FakeQuotePdfGenerator());
         var request = new CreateQuoteRequest(
             new QuoteCustomerRequest("Customer", null, null, null),
             null,
@@ -47,7 +47,7 @@ public sealed class QuoteServiceTests
     {
         var quotes = new CapturingQuoteRepository();
         var catalog = new FakeCatalogRepository(new Product(7, 2, "EL-007", "Passenger elevator", null, "unit", 250m, "MXN", true));
-        var service = new QuoteService(quotes, catalog, new FakeElevatorRepository());
+        var service = new QuoteService(quotes, catalog, new FakeElevatorRepository(), new FakeQuotePdfGenerator());
 
         await service.CreatePublicRequestAsync(
             new CreatePublicQuoteRequest("Customer", "customer@example.com", null, [new PublicQuoteLineRequest(7, 2)]),
@@ -67,7 +67,8 @@ public sealed class QuoteServiceTests
         var service = new QuoteService(
             new CapturingQuoteRepository(),
             new FakeCatalogRepository(null),
-            new FakeElevatorRepository());
+            new FakeElevatorRepository(),
+            new FakeQuotePdfGenerator());
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreatePublicRequestAsync(
             new CreatePublicQuoteRequest("Customer", null, " ", [new PublicQuoteLineRequest(7, 1)]),
@@ -80,7 +81,8 @@ public sealed class QuoteServiceTests
         var service = new QuoteService(
             new CapturingQuoteRepository(),
             new FakeCatalogRepository(null),
-            new FakeElevatorRepository());
+            new FakeElevatorRepository(),
+            new FakeQuotePdfGenerator());
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreatePublicRequestAsync(
             new CreatePublicQuoteRequest("Customer", null, "5551234567", []),
@@ -93,7 +95,8 @@ public sealed class QuoteServiceTests
         var service = new QuoteService(
             new CapturingQuoteRepository(),
             new FakeCatalogRepository(ConfigurableProduct()),
-            new FakeElevatorRepository(new ElevatorSelection(SymbioSpec, null)));
+            new FakeElevatorRepository(new ElevatorSelection(SymbioSpec, null)),
+            new FakeQuotePdfGenerator());
 
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => service.CreatePublicRequestAsync(
             new CreatePublicQuoteRequest("Customer", "customer@example.com", null, [new PublicQuoteLineRequest(8, 1)]),
@@ -108,7 +111,8 @@ public sealed class QuoteServiceTests
         var service = new QuoteService(
             new CapturingQuoteRepository(),
             new FakeCatalogRepository(ConfigurableProduct()),
-            new FakeElevatorRepository(null));
+            new FakeElevatorRepository(null),
+            new FakeQuotePdfGenerator());
 
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => service.CreatePublicRequestAsync(
             new CreatePublicQuoteRequest(
@@ -130,7 +134,8 @@ public sealed class QuoteServiceTests
         var service = new QuoteService(
             quotes,
             new FakeCatalogRepository(ConfigurableProduct()),
-            new FakeElevatorRepository(new ElevatorSelection(SymbioSpec, PriceAmount: null)));
+            new FakeElevatorRepository(new ElevatorSelection(SymbioSpec, PriceAmount: null)),
+            new FakeQuotePdfGenerator());
 
         await service.CreatePublicRequestAsync(
             new CreatePublicQuoteRequest(
@@ -154,7 +159,8 @@ public sealed class QuoteServiceTests
         var service = new QuoteService(
             quotes,
             new FakeCatalogRepository(ConfigurableProduct()),
-            new FakeElevatorRepository(new ElevatorSelection(SymbioSpec, PriceAmount: 500m)));
+            new FakeElevatorRepository(new ElevatorSelection(SymbioSpec, PriceAmount: 500m)),
+            new FakeQuotePdfGenerator());
 
         await service.CreatePublicRequestAsync(
             new CreatePublicQuoteRequest(
@@ -174,7 +180,7 @@ public sealed class QuoteServiceTests
     {
         var quotes = new CapturingQuoteRepository();
         var catalog = new FakeCatalogRepository(new Product(7, 2, "EL-007", "Passenger elevator", null, "unit", 250m, "MXN", true));
-        var service = new QuoteService(quotes, catalog, new FakeElevatorRepository());
+        var service = new QuoteService(quotes, catalog, new FakeElevatorRepository(), new FakeQuotePdfGenerator());
         var request = new CreateQuoteRequest(
             new QuoteCustomerRequest("Customer", null, null, null),
             null,
@@ -192,7 +198,7 @@ public sealed class QuoteServiceTests
     public async Task CreateAsync_AcceptsPricedManualLines()
     {
         var quotes = new CapturingQuoteRepository();
-        var service = new QuoteService(quotes, new FakeCatalogRepository(null), new FakeElevatorRepository());
+        var service = new QuoteService(quotes, new FakeCatalogRepository(null), new FakeElevatorRepository(), new FakeQuotePdfGenerator());
         var request = new CreateQuoteRequest(
             new QuoteCustomerRequest("Customer", null, null, "Metepec"),
             null,
@@ -214,7 +220,8 @@ public sealed class QuoteServiceTests
         var service = new QuoteService(
             new CapturingQuoteRepository(),
             new FakeCatalogRepository(null),
-            new FakeElevatorRepository());
+            new FakeElevatorRepository(),
+            new FakeQuotePdfGenerator());
         var request = new CreateQuoteRequest(
             new QuoteCustomerRequest("Customer", null, null, null),
             null,
@@ -224,12 +231,156 @@ public sealed class QuoteServiceTests
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(request, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task ListAsync_ParsesStatusAndNormalizesPaging()
+    {
+        var quotes = new CapturingQuoteRepository();
+        var service = new QuoteService(
+            quotes,
+            new FakeCatalogRepository(null),
+            new FakeElevatorRepository(),
+            new FakeQuotePdfGenerator());
+
+        var page = await service.ListAsync("draft", "  ALT-1  ", 0, 500, CancellationToken.None);
+
+        Assert.Equal(QuoteStatus.Draft, quotes.LastListStatus);
+        Assert.Equal("ALT-1", quotes.LastListSearch);
+        Assert.Equal(1, quotes.LastPage);
+        Assert.Equal(20, quotes.LastPageSize);
+        Assert.Equal(1, page.Page);
+        Assert.Equal(20, page.PageSize);
+    }
+
+    [Fact]
+    public async Task ListAsync_RejectsUnknownStatus()
+    {
+        var service = new QuoteService(
+            new CapturingQuoteRepository(),
+            new FakeCatalogRepository(null),
+            new FakeElevatorRepository(),
+            new FakeQuotePdfGenerator());
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ListAsync("unknown", null, 1, 20, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task UpdateDraftLinesAsync_RejectsInvalidLines()
+    {
+        var service = new QuoteService(
+            new CapturingQuoteRepository(),
+            new FakeCatalogRepository(null),
+            new FakeElevatorRepository(),
+            new FakeQuotePdfGenerator());
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.UpdateDraftLinesAsync(
+            1,
+            1,
+            new UpdateQuoteLinesRequest([]),
+            CancellationToken.None));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.UpdateDraftLinesAsync(
+            1,
+            1,
+            new UpdateQuoteLinesRequest([new UpdateQuoteLineRequest(1, 0, 10)]),
+            CancellationToken.None));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.UpdateDraftLinesAsync(
+            1,
+            1,
+            new UpdateQuoteLinesRequest(
+            [
+                new UpdateQuoteLineRequest(1, 1, 10),
+                new UpdateQuoteLineRequest(1, 2, 10)
+            ]),
+            CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task UpdateDraftLinesAsync_ForwardsValidLines()
+    {
+        var quotes = new CapturingQuoteRepository { StoredQuote = SampleQuote(QuoteStatus.Draft) };
+        var service = new QuoteService(
+            quotes,
+            new FakeCatalogRepository(null),
+            new FakeElevatorRepository(),
+            new FakeQuotePdfGenerator());
+        var request = new UpdateQuoteLinesRequest([new UpdateQuoteLineRequest(10, 3, 125.50m)]);
+
+        var updated = await service.UpdateDraftLinesAsync(1, 1, request, CancellationToken.None);
+
+        Assert.Same(quotes.StoredQuote, updated);
+        var line = Assert.Single(quotes.LastUpdatedLines!);
+        Assert.Equal(10, line.ItemId);
+        Assert.Equal(3, line.Quantity);
+        Assert.Equal(125.50m, line.UnitPrice);
+    }
+
+    [Fact]
+    public async Task GetPdfAsync_ReturnsNullWhenQuoteIsMissing()
+    {
+        var service = new QuoteService(
+            new CapturingQuoteRepository(),
+            new FakeCatalogRepository(null),
+            new FakeElevatorRepository(),
+            new FakeQuotePdfGenerator());
+
+        var document = await service.GetPdfAsync(1, 1, CancellationToken.None);
+
+        Assert.Null(document);
+    }
+
+    [Fact]
+    public async Task GetPdfAsync_WrapsGeneratedContentWithFileName()
+    {
+        var quote = SampleQuote(QuoteStatus.Sent);
+        var pdf = new FakeQuotePdfGenerator();
+        var service = new QuoteService(
+            new CapturingQuoteRepository { StoredQuote = quote },
+            new FakeCatalogRepository(null),
+            new FakeElevatorRepository(),
+            pdf);
+
+        var document = await service.GetPdfAsync(1, 1, CancellationToken.None);
+
+        Assert.NotNull(document);
+        Assert.Equal(pdf.Content, document!.Content);
+        Assert.Equal($"{quote.Number}-v{quote.Version}.pdf", document.FileName);
+    }
+
+    private static QuoteView SampleQuote(QuoteStatus status) =>
+        new(
+            1,
+            "COT-2026-TEST",
+            1,
+            status,
+            "Customer",
+            "customer@example.com",
+            null,
+            null,
+            "MXN",
+            null,
+            null,
+            100m,
+            16m,
+            116m,
+            new DateTime(2026, 11, 17, 0, 0, 0, DateTimeKind.Utc),
+            null,
+            [new QuoteItemView(7, "EL-007", "Passenger elevator", null, 1, 100m, 16, 100m, 16m, 116m, ItemId: 10)],
+            []);
+
     private static Product ConfigurableProduct() =>
         new(8, 3, "TEST-20261105-86B16D-P02", "Comercial elevator", null, "unit", 185000m, "MXN", true, ElevatorModelId: 1);
 
     private sealed class CapturingQuoteRepository : IQuoteRepository
     {
         public QuoteDraft? Draft { get; private set; }
+        public QuoteView? StoredQuote { get; init; }
+        public QuoteStatus? LastListStatus { get; private set; }
+        public string? LastListSearch { get; private set; }
+        public int LastPage { get; private set; }
+        public int LastPageSize { get; private set; }
+        public IReadOnlyList<UpdateQuoteLineRequest>? LastUpdatedLines { get; private set; }
 
         public Task<QuoteView> CreateAsync(QuoteDraft draft, CancellationToken cancellationToken)
         {
@@ -277,7 +428,31 @@ public sealed class QuoteServiceTests
             throw new NotImplementedException();
 
         public Task<QuoteView?> GetAsync(long quoteId, int? version, CancellationToken cancellationToken) =>
-            throw new NotImplementedException();
+            Task.FromResult(StoredQuote);
+
+        public Task<QuotePageView> ListAsync(
+            QuoteStatus? status,
+            string? search,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken)
+        {
+            LastListStatus = status;
+            LastListSearch = search;
+            LastPage = page;
+            LastPageSize = pageSize;
+            return Task.FromResult(new QuotePageView([], page, pageSize, 0, 0));
+        }
+
+        public Task<QuoteView?> UpdateDraftLinesAsync(
+            long quoteId,
+            int version,
+            IReadOnlyList<UpdateQuoteLineRequest> lines,
+            CancellationToken cancellationToken)
+        {
+            LastUpdatedLines = lines;
+            return Task.FromResult(StoredQuote);
+        }
 
         public Task<QuoteView?> TransitionAsync(
             long quoteId,
@@ -333,5 +508,12 @@ public sealed class QuoteServiceTests
 
         public Task<bool> SetProductActiveAsync(long productId, bool isActive, CancellationToken cancellationToken) =>
             throw new NotImplementedException();
+    }
+
+    private sealed class FakeQuotePdfGenerator : IQuotePdfGenerator
+    {
+        public byte[] Content { get; } = "%PDF-1.4 fake quote"u8.ToArray();
+
+        public byte[] Generate(QuoteView quote) => Content;
     }
 }
