@@ -36,7 +36,9 @@ dotnet run --project Backend/Altius.Api
 dotnet test ElevadoresAltius.slnx
 ```
 
-Las pruebas unitarias no escriben en MySQL. Las pruebas de integración de CORS usan `WebApplicationFactory` y no requieren base de datos. Estado actual: **43 pruebas** (41 unitarias + 2 de CORS).
+Las pruebas unitarias no escriben en MySQL. Las pruebas de integración de CORS y de serialización usan `WebApplicationFactory` y no requieren base de datos. Estado actual: **50 pruebas** (48 unitarias + 2 de CORS).
+
+Los estatus de cotización se serializan como texto camelCase (`draft`, `sent`, `accepted`, `rejected`, `expired`, `superseded`) con `JsonStringEnumConverter` configurado en `Program`; la deserialización acepta también el número del enum.
 
 ## PDF de la cotización
 

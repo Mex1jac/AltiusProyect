@@ -77,9 +77,9 @@ public sealed class QuotePdfGenerator : IQuotePdfGenerator
         subtitle.Format.SpaceAfter = Unit.FromPoint(10);
 
         var info = section.AddTable();
-        info.AddColumn(Unit.FromCentimeter(4.5));
-        info.AddColumn(Unit.FromCentimeter(4.5));
-        info.AddColumn(Unit.FromCentimeter(4.5));
+        info.AddColumn(Unit.FromCentimeter(6));
+        info.AddColumn(Unit.FromCentimeter(2.5));
+        info.AddColumn(Unit.FromCentimeter(3));
         info.AddColumn(Unit.FromCentimeter(3.5));
 
         var row = info.AddRow();

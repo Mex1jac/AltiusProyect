@@ -120,7 +120,7 @@ npm run lint
 npm run build
 ```
 
-Estado actual: **43 pruebas backend** (41 unitarias + 2 de integración de CORS) y **82 pruebas
+Estado actual: **50 pruebas backend** (48 unitarias + 2 de integración de CORS) y **82 pruebas
 frontend en 15 archivos**. El backend no necesita MySQL para las pruebas unitarias ni para CORS;
 sí lo necesita la API en ejecución para catálogo y cotizaciones.
 

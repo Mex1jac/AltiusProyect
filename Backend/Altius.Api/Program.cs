@@ -4,12 +4,18 @@ using Altius.Api.Application.Quotes;
 using Altius.Api.Controllers;
 using Altius.Api.Infrastructure.Data;
 using Altius.Api.Infrastructure.Pdf;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 builder.Services.AddScoped<MySqlConnectionFactory>();
 builder.Services.AddScoped<ICatalogRepository, MySqlCatalogRepository>();
 builder.Services.AddScoped<IQuoteRepository, MySqlQuoteRepository>();

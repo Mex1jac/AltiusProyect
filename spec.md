@@ -53,7 +53,7 @@
 
 ### Validación actual
 
-- `dotnet test ElevadoresAltius.slnx --no-restore`: 43 pruebas aprobadas (41 unitarias + 2 de integración de CORS), incluidas las del servicio de cotizaciones y las del generador de PDF.
+- `dotnet test ElevadoresAltius.slnx --no-restore`: 50 pruebas aprobadas (48 unitarias + 2 de integración de CORS), incluidas las del servicio de cotizaciones, el generador de PDF y la serialización de estatus.
 - El build de la solución se ejecuta como parte de `dotnet test` y termina correctamente.
 - CORS verificado con `WebApplicationFactory`: preflight desde `http://localhost:5173` devuelve `Access-Control-Allow-Origin`, `-Methods` y `-Headers`; un origen desconocido no recibe cabeceras CORS. La política se evalúa al primer uso para que la configuración por entorno esté completa.
 - En `Altius` se generaron datos de prueba con el lote `20261105-86b16d`: 6 categorías, 6 productos, 6 cotizaciones y 12 líneas.
@@ -186,6 +186,9 @@ usuarios/roles y por el catálogo administrativo.
 - `page` se normaliza a 1 como mínimo y `pageSize` a 20 si llega fuera de 1-100.
 - Respuesta `QuotePageView`: `items[]`, `page`, `pageSize`, `totalCount` y `totalPages`.
 - `QuoteSummaryView` incluye `itemCount`, totales, moneda, fechas y datos de contacto.
+- Los estatus se serializan como texto camelCase (`draft`, `sent`, `accepted`, `rejected`,
+  `expired`, `superseded`) mediante `JsonStringEnumConverter` configurado en `Program`, para
+  que el frontend use claves estables; la deserialización acepta también el valor numérico.
 - La consulta usa un CTE con `MAX(version_number)` por `quote_id` y ordena por fecha descendente.
 
 ### Edición de importes (tarea 5)
@@ -229,18 +232,21 @@ usuarios/roles y por el catálogo administrativo.
 
 ### Pruebas y verificación
 
-- Backend: **43 pruebas** (41 unitarias + 2 de CORS). Incluyen listado/validaciones del
-  servicio, actualización de líneas y un generador de PDF que abre el documento resultante.
+- Backend: **50 pruebas** (48 unitarias + 2 de CORS). Incluyen listado/validaciones del
+  servicio, actualización de líneas, un generador de PDF que abre el documento resultante y la
+  serialización de `QuoteStatus` como texto camelCase (`draft`, `sent`, …).
 - Frontend: **82 pruebas en 15 archivos**; 7 cubren el panel: clave, filtro, búsqueda, PDF,
   edición por línea, detalle y rechazo 401.
 - `npm run lint` y `npm run build` sin errores.
-- E2E con Chrome DevTools sobre un stub local de la API: **1440×900, 1024×768, 768×1024 y
-  375×812**, sin overflow horizontal ni errores de consola. Se verificaron clave, listado,
-  filtro, detalle, edición con recálculo y descarga del PDF.
-- PDF real revisado visualmente: tabla de partidas y totales dentro del margen, sin kg/foso/huida.
-- **Limitación:** la BD de desarrollo (`192.168.1.93:3306`) no era accesible desde la máquina de
-  verificación, así que el E2E de UI se hizo con un stub de la API y el PDF con datos de prueba.
-  Las pruebas unitarias y de CORS no requieren MySQL.
+- E2E con Chrome DevTools contra la **API real y MySQL `Altius`**: **1440×900, 768×1024 y
+  375×812**, sin overflow horizontal ni errores de consola. Se verificaron clave, listado
+  (19 cotizaciones), filtro `sent`, búsqueda `Ana`, detalle, guardado sin cambios y descarga
+  del PDF.
+- Endpoints verificados con HTTP real: listado paginado (19 cotizaciones, 7 páginas con
+  `pageSize=3`), filtro por estatus, búsqueda, `401` sin clave, `409` al editar una cotización
+  enviada, `400` al omitir una línea, `PUT` de líneas sin alterar totales y PDF `200` de 84 KB.
+- PDF real revisado visualmente: folio completo en una línea, partidas con personas/pisos y
+  totales dentro del margen, sin kg/foso/huida.
 
 
 
