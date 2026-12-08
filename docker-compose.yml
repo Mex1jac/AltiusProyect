@@ -1,0 +1,46 @@
+name: altius
+
+services:
+  api:
+    build:
+      context: ./Backend/Altius.Api
+    image: altius-api:latest
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      HttpsRedirection__Enabled: "false"
+      ConnectionStrings__Altius: ${ALTIUS_DB_CONNECTION:?Define ALTIUS_DB_CONNECTION en .env}
+      AdminApiKey: ${ALTIUS_ADMIN_KEY:?Define ALTIUS_ADMIN_KEY en .env}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks: [altius]
+
+  web:
+    build:
+      context: ./web
+      args:
+        VITE_API_BASE_URL: ""
+    image: altius-web:latest
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${ALTIUS_WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks: [altius]
+
+networks:
+  altius:

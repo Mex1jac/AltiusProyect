@@ -48,7 +48,8 @@ builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
 
 var app = builder.Build();
 
-if (!app.Environment.IsDevelopment())
+if (!app.Environment.IsDevelopment() &&
+	builder.Configuration.GetValue("HttpsRedirection:Enabled", true))
 {
 	app.UseHttpsRedirection();
 }

@@ -19,7 +19,7 @@
 | 13 | Listado, búsqueda y paginación de cotizaciones | Media | Completada | `GET /api/quotes` con filtro por estatus, búsqueda por folio/cliente/correo y paginación (20 por defecto, máximo 100); muestra solo la última versión de cada cotización. Ver "Delivered (Tasks 10/12/13)". |
 | 14 | Suplementos de la tarifa Symbio (páginas 13-28 del PDF) | Media | Pendiente | Cabinas, bajotechos, suelos, espejos, pasamanos, puertas, componentes, maniobras, máquina, foso/huida reducida, doble embarque y exceso de recorrido. |
 | 15 | Pruebas de integración MySQL y CI | Media | Pendiente | Hoy solo la prueba de CORS es de integración; falta el pipeline de build y tests. |
-| 16 | Publicación y despliegue (hosting, HTTPS, BD de producción) | Media | Pendiente | Depende de las tareas 3 y 10. |
+| 16 | Publicación y despliegue (hosting, HTTPS, BD de producción) | Media | En progreso | Imágenes Docker separadas para API y web, nginx como origen único, `docker-compose.yml` y pruebas de redirección HTTPS (ver "Delivered (Task-16)"). Falta hosting real, TLS y base de producción. |
 
 ---
 
@@ -31,7 +31,7 @@
 - Capas organizadas dentro del API: `Domain`, `Application`, `Infrastructure` y `Controllers`.
 - Dapper + MySqlConnector. La conexión se lee desde `ConnectionStrings:Altius`; en el entorno local está configurada en `Backend/Altius.Api/appsettings.Development.json` (ignorado por Git). También se puede definir con `ConnectionStrings__Altius`; no hay credenciales en `appsettings.json`.
 - CORS lee `Cors:AllowedOrigins` (raíz de la configuración, no dentro de `Logging`) y aplica la política `Frontend` con `AllowAnyHeader`/`AllowAnyMethod`; no se permiten orígenes por defecto. En desarrollo se habilitan `http://localhost:5173` y `http://127.0.0.1:5173` desde `appsettings.Development.json` (ignorado por Git).
-- `UseHttpsRedirection` solo se habilita fuera de Development para que el preflight del frontend en HTTP no reciba redirecciones.
+- `UseHttpsRedirection` solo se habilita fuera de Development y cuando `HttpsRedirection:Enabled` es `true` (valor por defecto), para que el preflight del frontend en HTTP no reciba redirecciones y para que el contenedor pueda servir HTTP detrás de un proxy TLS.
 - Operaciones administrativas protegidas con `AdminApiKey` y el header `X-Admin-Api-Key`. Debe configurarse por entorno; esto es protección inicial, no reemplaza autenticación/roles para producción.
 - El DDL está en `Backend/Altius.Api/Infrastructure/Database/schema.sql` y se aplicó a la BD `Altius`: 12 tablas y 14 relaciones FK verificadas. Los datos iniciales de categorías, productos y cotizaciones son de prueba (lote `20261105-86b16d`); la tarifa Symbio se carga con el seed idempotente `Infrastructure/Database/seed/elevator_sym_seed.sql`.
 
@@ -53,7 +53,7 @@
 
 ### Validación actual
 
-- `dotnet test ElevadoresAltius.slnx --no-restore`: 50 pruebas aprobadas (48 unitarias + 2 de integración de CORS), incluidas las del servicio de cotizaciones, el generador de PDF y la serialización de estatus.
+- `dotnet test ElevadoresAltius.slnx --no-restore`: 52 pruebas aprobadas (48 unitarias + 2 de integración de CORS + 2 de integración de redirección HTTPS), incluidas las del servicio de cotizaciones, el generador de PDF y la serialización de estatus.
 - El build de la solución se ejecuta como parte de `dotnet test` y termina correctamente.
 - CORS verificado con `WebApplicationFactory`: preflight desde `http://localhost:5173` devuelve `Access-Control-Allow-Origin`, `-Methods` y `-Headers`; un origen desconocido no recibe cabeceras CORS. La política se evalúa al primer uso para que la configuración por entorno esté completa.
 - En `Altius` se generaron datos de prueba con el lote `20261105-86b16d`: 6 categorías, 6 productos, 6 cotizaciones y 12 líneas.
@@ -232,7 +232,7 @@ usuarios/roles y por el catálogo administrativo.
 
 ### Pruebas y verificación
 
-- Backend: **50 pruebas** (48 unitarias + 2 de CORS). Incluyen listado/validaciones del
+- Backend: **52 pruebas** (48 unitarias + 2 de CORS + 2 de redirección HTTPS). Incluyen listado/validaciones del
   servicio, actualización de líneas, un generador de PDF que abre el documento resultante y la
   serialización de `QuoteStatus` como texto camelCase (`draft`, `sent`, …).
 - Frontend: **82 pruebas en 15 archivos**; 7 cubren el panel: clave, filtro, búsqueda, PDF,
@@ -248,7 +248,64 @@ usuarios/roles y por el catálogo administrativo.
 - PDF real revisado visualmente: folio completo en una línea, partidas con personas/pisos y
   totales dentro del margen, sin kg/foso/huida.
 
+## Delivered (Task-16 — contenedores Docker)
 
+Avance de la tarea 16: las dos aplicaciones se empaquetan por separado y se ejecutan juntas con
+Compose. Siguen pendientes el hosting real, el certificado TLS y la base de producción.
+
+### Imágenes
+
+- `Backend/Altius.Api/Dockerfile`: multi-stage `sdk:10.0` → `aspnet:10.0`; publica en Release,
+  instala `fonts-dejavu-core` para `AltiusFontResolver`, corre como usuario `app` y escucha en el
+  puerto `8080`. `.dockerignore` excluye `bin`, `obj`, `appsettings.Development.json` y
+  `Infrastructure/Database`.
+- `web/Dockerfile`: `node:24-alpine` ejecuta `npm ci` y `npm run build` con
+  `VITE_API_BASE_URL=""`; `nginx:stable-alpine` sirve `dist` y hace proxy de `/api/` a
+  `http://api:8080`. `.dockerignore` excluye `node_modules`, `dist` y `.env*`.
+- `web/nginx.conf`: fallback de SPA para `/`, `/cotizaciones/` y `/admin/cotizaciones/`,
+  `Cache-Control` inmutable para `/assets/`, `no-cache` para `index.html` y resolución por
+  petición del nombre `api` con el DNS de Docker. Conserva `X-Forwarded-Proto` del proxy TLS del
+  host.
+
+### Compose
+
+- `docker-compose.yml` con servicios `api` y `web`, red `altius`, imágenes `altius-api:latest` y
+  `altius-web:latest`, `restart: unless-stopped` y healthchecks (TCP 8080 para la API y HTTP para
+  nginx).
+- La API no publica puertos. Solo `web` expone `${ALTIUS_WEB_PORT:-8080}:80`.
+- MySQL queda fuera de Compose: `extra_hosts: host.docker.internal:host-gateway` permite alcanzar
+  la instancia instalada en el host.
+- Variables `ALTIUS_DB_CONNECTION`, `ALTIUS_ADMIN_KEY` y `ALTIUS_WEB_PORT` desde `.env` (ignorado
+  por Git). Ninguna credencial se guarda en las imágenes ni en archivos versionados.
+- `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` conserva IP y esquema reales; el puerto de la API no
+  está publicado, así que no se aceptan encabezados de proxies externos.
+- `HttpsRedirection__Enabled=false` desactiva la redirección HTTPS dentro del contenedor; TLS
+  termina en el proxy del host.
+
+### Cambio de código
+
+- `Program.cs` solo llama `UseHttpsRedirection()` fuera de Development **y** cuando
+  `HttpsRedirection:Enabled` es `true` (valor por defecto). El comportamiento local no cambia y
+  Compose puede servir HTTP interno.
+- Pruebas nuevas en `Backend/Altius.Tests/Integration/HttpsRedirectionTests.cs`: en Production con
+  la bandera activa responde `307` hacia `https://`; con la bandera desactivada no redirige y
+  devuelve `401` por falta de clave administrativa.
+
+### Verificación
+
+- `dotnet build ElevadoresAltius.slnx`: 0 errores, 0 advertencias.
+- `dotnet test ElevadoresAltius.slnx`: **52 pruebas aprobadas**.
+- `cd web && npm test`: **82 pruebas en 15 archivos**; `npm run lint` y `npm run build` sin errores.
+- `docker compose up -d --build --wait`: ambos servicios `healthy`.
+- Smoke HTTP en `http://localhost:8080`: `/`, `/cotizaciones/` y `/admin/cotizaciones/` → 200;
+  `/api/quotes` sin clave → 401; `/api/quotes/requests` inválido → 400 y el sexto envío → 429
+  (límite por IP conservado detrás de nginx); `/api/catalog/products` → 500 sin MySQL.
+- Chrome DevTools en 1440×900, 768×1024 y 375×812: sin overflow horizontal, header/footer/WhatsApp
+  presentes y sin errores de consola; el único error de red es el 500 esperado del catálogo sin BD.
+- No se pudo validar catálogo, cotizaciones ni PDF contra MySQL desde este equipo porque no hay una
+  instancia local en el puerto 3306; queda para el servidor o una conexión remota.
+
+## Delivered (Task-01 — réplica del sitio público)
 
 Réplica funcional de las **5 páginas del menú principal** del sitio original
 (WordPress + Elementor), construida desde cero en React 19 + Vite + TypeScript

@@ -1,0 +1,8 @@
+bin/
+obj/
+Properties/
+appsettings.Development.json
+Infrastructure/Database/
+Dockerfile
+.dockerignore
+*.user

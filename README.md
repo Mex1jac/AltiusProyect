@@ -15,7 +15,7 @@ La API usa MySQL mediante Dapper. Configura estos valores en el entorno local de
 - `ConnectionStrings__Altius`: cadena de conexión MySQL a la base `Altius`.
 - `AdminApiKey`: clave para los endpoints administrativos y las operaciones internas de cotización; no se usa en la solicitud pública.
 - `Cors__AllowedOrigins__0`: origen permitido del frontend; para desarrollo usa `http://localhost:5173`. Opcionalmente define `Cors__AllowedOrigins__1` con `http://127.0.0.1:5173` si abres el sitio con esa dirección.
-- `VITE_API_BASE_URL`: URL base opcional de la API para el frontend; por defecto `http://localhost:5077`.
+- `VITE_API_BASE_URL`: URL base opcional de la API para el frontend; por defecto `http://localhost:5077`. En la imagen Docker se compila vacía para que las llamadas sean relativas (`/api/...`) y pasen por nginx.
 
 No escribas credenciales en este README ni en archivos versionados. En una terminal PowerShell puedes pedirlas interactivamente:
 
@@ -56,6 +56,80 @@ estándar y mínimas. `price_amount` queda vacío (NULL) a propósito.
 
 El PDF de origen (`TR.220.27.04 SYM 320-1600KG.pdf`) no se versiona: `.gitignore` excluye
 los PDF de la raíz y mantiene los del frontend. Los datos extraídos ya están en el seed.
+
+## Ejecutar con Docker
+
+Cada aplicación tiene su propia imagen:
+
+- `Backend/Altius.Api/Dockerfile`: API .NET 10, escucha en el puerto interno `8080` e incluye
+  las fuentes DejaVu que necesita el generador de PDF.
+- `web/Dockerfile`: compila React/Vite con Node y sirve la SPA con nginx. nginx también
+  publica `/api/` hacia la API, así que el sitio y la API comparten un solo origen.
+
+MySQL **no** se levanta en Compose: se usa la instancia instalada en el servidor (o una
+accesible por red) y la API la alcanza con `host.docker.internal`.
+
+### 1. Preparar la base de datos
+
+En una base nueva, crea la base y aplica el esquema, la migración de personas/pisos y el seed
+de la tarifa:
+
+```powershell
+mysql -h <host> -u <usuario> -p -e "CREATE DATABASE IF NOT EXISTS Altius CHARACTER SET utf8mb4;"
+mysql -h <host> -u <usuario> -p Altius < Backend/Altius.Api/Infrastructure/Database/schema.sql
+mysql -h <host> -u <usuario> -p Altius < Backend/Altius.Api/Infrastructure/Database/migrations/20261114_elevator_quote_config.sql
+mysql -h <host> -u <usuario> -p Altius < Backend/Altius.Api/Infrastructure/Database/seed/elevator_sym_seed.sql
+```
+
+Requisitos del servidor MySQL cuando la API corre en un contenedor:
+
+- Escuchar en una interfaz alcanzable desde Docker (`bind-address` distinto de `127.0.0.1`).
+- Permitir al usuario desde `%` o desde la subred de Docker, y abrir el puerto `3306` al host.
+- Usar el nombre `Altius` (en Linux MySQL distingue mayúsculas en el nombre de la base).
+
+### 2. Crear el archivo `.env`
+
+En la raíz del repositorio crea `.env` (está ignorado por Git). No subas este archivo ni
+escribas credenciales en archivos versionados:
+
+```dotenv
+ALTIUS_DB_CONNECTION=Server=host.docker.internal;Port=3306;Database=Altius;User ID=<usuario>;Password=<contraseña>
+ALTIUS_ADMIN_KEY=<clave-administrativa>
+ALTIUS_WEB_PORT=8080
+```
+
+Si la contraseña contiene `#`, `$` o espacios, encierra el valor entre comillas simples.
+`ALTIUS_WEB_PORT` es opcional; por defecto se publica el puerto `8080` del host.
+
+### 3. Construir y levantar
+
+```powershell
+docker compose up -d --build
+docker compose ps
+```
+
+Abre `http://localhost:8080/` (o el valor de `ALTIUS_WEB_PORT`). La API no publica ningún
+puerto al host: solo es accesible desde la red interna de Compose, a través de nginx.
+
+Operación habitual:
+
+```powershell
+docker compose logs -f api web   # ver logs
+docker compose restart           # reiniciar
+docker compose up -d --build     # reconstruir tras cambios
+docker compose down              # detener y eliminar los contenedores
+```
+
+- **TLS:** termina en un proxy del host (por ejemplo, Caddy, nginx o Traefik); los
+  contenedores hablan HTTP. `docker-compose.yml` define `HttpsRedirection__Enabled=false`
+  para que la API no responda con redirecciones `307`.
+- **IP real del cliente:** `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` permite que el límite
+  de 5 solicitudes por minuto use la IP real y no la de nginx. Es seguro porque el puerto de
+  la API no está publicado.
+- **Esquema:** si cambia el DDL, vuelve a aplicar el archivo correspondiente con el cliente
+  `mysql` del host y reconstruye solo si cambió el código.
+- **Credenciales:** solo llegan por variables de entorno de Compose. No están dentro de las
+  imágenes ni en este README.
 
 ## Ejecutar frontend y API
 
@@ -120,9 +194,10 @@ npm run lint
 npm run build
 ```
 
-Estado actual: **50 pruebas backend** (48 unitarias + 2 de integración de CORS) y **82 pruebas
-frontend en 15 archivos**. El backend no necesita MySQL para las pruebas unitarias ni para CORS;
-sí lo necesita la API en ejecución para catálogo y cotizaciones.
+Estado actual: **52 pruebas backend** (48 unitarias + 2 de integración de CORS + 2 de
+integración de redirección HTTPS) y **82 pruebas frontend en 15 archivos**. El backend no
+necesita MySQL para las pruebas unitarias ni para CORS/HTTPS; sí lo necesita la API en
+ejecución para catálogo y cotizaciones.
 
 ## Endpoints iniciales
 
